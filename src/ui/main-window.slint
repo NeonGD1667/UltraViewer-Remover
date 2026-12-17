@@ -5,14 +5,15 @@ export component MainWindow inherits Window {
     title: "UltraViewer Remover";
     width: 1100px;
     height: 720px;
-    min-width: 900px;
-    min-height: 600px;
     background: #101411;
 
     HorizontalLayout {
         spacing: 0px;
 
-        // Sidebar
+        // =========================
+        // SIDEBAR
+        // =========================
+
         Rectangle {
             width: 230px;
             background: #171e19;
@@ -93,7 +94,10 @@ export component MainWindow inherits Window {
             }
         }
 
-        // Main content
+        // =========================
+        // MAIN CONTENT
+        // =========================
+
         Rectangle {
             background: #101411;
 
@@ -114,7 +118,8 @@ export component MainWindow inherits Window {
                     font-size: 14px;
                 }
 
-                // Status card
+                // SYSTEM STATUS
+
                 Rectangle {
                     height: 150px;
                     background: #1a241d;
@@ -147,6 +152,8 @@ export component MainWindow inherits Window {
                         }
                     }
                 }
+
+                // QUICK ACTIONS
 
                 Text {
                     text: "QUICK ACTIONS";
@@ -225,7 +232,7 @@ export component MainWindow inherits Window {
                 }
 
                 Text {
-                    text: "UltraViewer Remover  |  Built by NeonGD1667";
+                    text: "UltraViewer Remover | Built by NeonGD1667";
                     color: #647168;
                     font-size: 11px;
                 }
