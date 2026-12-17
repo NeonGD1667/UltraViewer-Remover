@@ -1,4 +1,4 @@
-#UltraViewer Remover
+UltraViewer Remover
 
 A modern Windows utility to audit and safely remove UltraViewer.
 
