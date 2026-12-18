@@ -1,120 +1,61 @@
 
 # UltraViewer Remover
 
-A modern Windows utility to audit and safely remove UltraViewer.
-
-Built with **C++26**, **Slint UI**, and **Clang**, featuring a modern desktop interface and automated builds with GitHub Actions.
-
-> [!WARNING]
-> This project is under active development. Features, compatibility, and behavior may change.
+A modern Windows utility built with C++26 and Slint.
 
 ## Features
 
-- **System Audit** — Inspect UltraViewer-related installation and configuration.
-- **Process Detection** — Check for running UltraViewer processes.
-- **Service Detection** — Inspect related Windows services.
-- **Startup Inspection** — Check related startup entries.
-- **Safe Uninstallation** — Use the official uninstall mechanism where available.
-- **Verification** — Recheck detected components after uninstallation.
-- **Activity Logs** — Record audit and removal operations.
-- **Modern UI** — Desktop interface powered by Slint.
+- Read-only system audit
+- Windows Registry inspection
+- Running process inspection
+- Modern desktop UI
+- Asynchronous audit execution
 
 ## Tech Stack
 
-| Component | Technology |
-|---|---|
-| Language | C++26 |
-| UI Framework | Slint |
-| Compiler | Clang / clang-cl |
-| Build System | CMake |
-| Build Generator | Ninja |
-| JSON | nlohmann/json |
-| CI/CD | GitHub Actions |
-| Platform API | Windows SDK / Win32 API |
-
-## Platform Support
-
-| Platform | Status |
-|---|---|
-| Windows 10 x86 | Planned |
-| Windows 10 x64 | Planned |
-
-Compatibility will be verified through actual builds and testing.
-
-## Project Structure
-
-```text
-UltraViewer-Remover/
-├── .github/
-│   └── workflows/
-│       └── build.yml
-├── assets/
-├── cmake/
-├── ui/
-│   ├── main-window.slint
-│   └── components/
-├── include/
-├── src/
-│   ├── app/
-│   ├── core/
-│   ├── scanner/
-│   ├── remover/
-│   └── utils/
-├── tests/
-├── CMakeLists.txt
-└── README.md
-```
-
-## Build Requirements
-
-- Windows 10 or later
+- C++26
+- Slint UI
 - CMake
 - Ninja
-- Clang / clang-cl
-- Visual Studio Build Tools
-- Windows SDK
-- C++26-compatible compiler and standard library
+- Windows API
+
+## Requirements
+
+- Windows 10 or newer
+- CMake 3.25+
+- Ninja
+- A C++26-capable compiler
+- Git
 
 ## Build
 
-```bash
-git clone https://github.com/NeonGD1667/UltraViewer-Remover.git
-cd UltraViewer-Remover
-
+```powershell
 cmake -S . -B build -G Ninja
 cmake --build build --config Release
 ```
 
-Additional dependency and toolchain configuration may be required.
+## Project Structure
+
+```text
+include/core/       Core interfaces
+src/core/           Core implementations
+src/ui/             Slint UI
+src/main.cpp        Application entry point
+```
 
 ## Safety
 
-- Audit operations should not modify the system.
-- Removal operations require explicit user confirmation.
-- Prefer official uninstall mechanisms.
-- Never indiscriminately delete registry entries or system files.
-- Never disable Windows security features.
-- Record relevant operations in application logs.
+The current System Audit implementation is read-only.
 
-A successful uninstall does not guarantee that every possible form of remote access has been removed.
+It does not:
+- Delete Registry entries
+- Delete application files
+- Terminate processes
+- Disable Windows security features
 
-## Development Status
-
-**Currently:** Planning and initial development.
-
-- [ ] Project foundation
-- [ ] Slint UI integration
-- [ ] System audit modules
-- [ ] Safe uninstallation
-- [ ] Post-removal verification
-- [ ] Logging system
-- [ ] GitHub Actions CI
-- [ ] Windows x86/x64 testing
+Removal functionality will require explicit user confirmation
+and additional safety checks.
 
 ## License
 
 To be determined.
-
----
-
-**Developed by [NeonGD1667](https://github.com/NeonGD1667)**
