@@ -5,160 +5,208 @@ export component MainWindow inherits Window {
     title: "UltraViewer Remover";
     width: 1100px;
     height: 720px;
+    min-width: 900px;
+    min-height: 620px;
+
     background: #101411;
+
+    in-out property <string> audit-status:
+        "Not scanned yet";
+
+    in-out property <string> audit-details:
+        "Run a system audit to inspect UltraViewer-related components.";
+
+    in-out property <bool> audit-running: false;
+
+    callback start-audit();
 
     HorizontalLayout {
         spacing: 0px;
 
-        // =========================
-        // SIDEBAR
-        // =========================
-
+        // Sidebar
         Rectangle {
-            width: 230px;
+            width: 235px;
             background: #171e19;
 
             VerticalLayout {
-                padding: 24px;
+                padding: 22px;
                 spacing: 20px;
 
-                Text {
-                    text: "UVR";
-                    color: #75e69a;
-                    font-size: 30px;
-                    font-weight: 800;
+                VerticalLayout {
+                    spacing: 5px;
+
+                    Text {
+                        text: "UVR";
+                        color: #72e69a;
+                        font-size: 34px;
+                        font-weight: 800;
+                    }
+
+                    Text {
+                        text: "ULTRAVIEWER REMOVER";
+                        color: #91a99a;
+                        font-size: 10px;
+                        font-weight: 700;
+                    }
+                }
+
+                Rectangle {
+                    height: 1px;
+                    background: #29372e;
                 }
 
                 Text {
-                    text: "ULTRAVIEWER REMOVER";
-                    color: #8e9b91;
+                    text: "WORKSPACE";
+                    color: #65776b;
                     font-size: 10px;
                     font-weight: 700;
                 }
 
                 Rectangle {
-                    height: 1px;
-                    background: #303a32;
+                    background: #263b2d;
+                    border-radius: 8px;
+                    height: 42px;
+
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        alignment: center;
+
+                        Text {
+                            text: "◈   Dashboard";
+                            color: #8ce9aa;
+                            font-size: 14px;
+                            font-weight: 600;
+                        }
+                    }
                 }
 
                 Text {
-                    text: "WORKSPACE";
-                    color: #849187;
-                    font-size: 11px;
-                    font-weight: 700;
+                    text: "◉   System Audit";
+                    color: #b5c5ba;
+                    font-size: 14px;
                 }
 
-                Button {
-                    text: "Dashboard";
-                    primary: true;
+                Text {
+                    text: "▣   Uninstaller";
+                    color: #b5c5ba;
+                    font-size: 14px;
                 }
 
-                Button {
-                    text: "System Audit";
-                }
-
-                Button {
-                    text: "Uninstaller";
-                }
-
-                Button {
-                    text: "Activity Logs";
+                Text {
+                    text: "≡   Activity Logs";
+                    color: #b5c5ba;
+                    font-size: 14px;
                 }
 
                 Rectangle {
                     height: 1px;
-                    background: #303a32;
+                    background: #29372e;
                 }
 
                 Text {
                     text: "PREFERENCES";
-                    color: #849187;
-                    font-size: 11px;
+                    color: #65776b;
+                    font-size: 10px;
                     font-weight: 700;
                 }
 
-                Button {
-                    text: "Settings";
+                Text {
+                    text: "⚙   Settings";
+                    color: #b5c5ba;
+                    font-size: 14px;
                 }
 
-                Rectangle {
-                    background: transparent;
-                    vertical-stretch: 1;
-                }
+                Spacer {}
 
                 Text {
                     text: "Version 0.1.0";
-                    color: #718078;
+                    color: #65776b;
                     font-size: 11px;
                 }
             }
         }
 
-        // =========================
-        // MAIN CONTENT
-        // =========================
-
+        // Main content
         Rectangle {
             background: #101411;
 
             VerticalLayout {
-                padding: 32px;
+                padding: 34px;
                 spacing: 22px;
 
-                Text {
-                    text: "Dashboard";
-                    color: #f0f5f0;
-                    font-size: 30px;
-                    font-weight: 700;
+                VerticalLayout {
+                    spacing: 7px;
+
+                    Text {
+                        text: "Dashboard";
+                        color: #eff8f0;
+                        font-size: 30px;
+                        font-weight: 700;
+                    }
+
+                    Text {
+                        text: "Inspect and manage UltraViewer components on your system.";
+                        color: #8da093;
+                        font-size: 13px;
+                    }
                 }
 
-                Text {
-                    text: "Audit your system and manage UltraViewer safely.";
-                    color: #9ba89e;
-                    font-size: 14px;
-                }
-
-                // SYSTEM STATUS
-
+                // Audit status
                 Rectangle {
-                    height: 150px;
-                    background: #1a241d;
+                    height: 190px;
+                    background: #19221b;
                     border-radius: 12px;
                     border-width: 1px;
-                    border-color: #304735;
+                    border-color: #2b3a2f;
 
                     VerticalLayout {
                         padding: 22px;
                         spacing: 12px;
 
-                        Text {
-                            text: "SYSTEM STATUS";
-                            color: #a4b5a8;
-                            font-size: 11px;
-                            font-weight: 700;
+                        HorizontalLayout {
+                            alignment: center;
+
+                            Text {
+                                text: "SYSTEM STATUS";
+                                color: #82978a;
+                                font-size: 11px;
+                                font-weight: 700;
+                            }
+
+                            Spacer {}
+
+                            Text {
+                                text: root.audit-running
+                                    ? "SCANNING"
+                                    : "READ-ONLY AUDIT";
+                                color: #72e69a;
+                                font-size: 10px;
+                                font-weight: 700;
+                            }
                         }
 
                         Text {
-                            text: "Not scanned yet";
-                            color: #75e69a;
-                            font-size: 25px;
+                            text: root.audit-status;
+                            color: #80e6a0;
+                            font-size: 23px;
                             font-weight: 700;
+                            wrap: word-wrap;
                         }
 
                         Text {
-                            text: "Run an audit to inspect UltraViewer-related components.";
-                            color: #a4b5a8;
-                            font-size: 13px;
+                            text: root.audit-details;
+                            color: #a7b7ab;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                            vertical-stretch: 1;
                         }
                     }
                 }
 
-                // QUICK ACTIONS
-
                 Text {
                     text: "QUICK ACTIONS";
-                    color: #a4b5a8;
-                    font-size: 12px;
+                    color: #82978a;
+                    font-size: 11px;
                     font-weight: 700;
                 }
 
@@ -166,74 +214,82 @@ export component MainWindow inherits Window {
                     spacing: 14px;
 
                     Rectangle {
-                        background: #1a211c;
-                        border-radius: 10px;
+                        background: #19221b;
+                        border-radius: 12px;
                         border-width: 1px;
-                        border-color: #303a32;
+                        border-color: #2b3a2f;
 
                         VerticalLayout {
-                            padding: 18px;
+                            padding: 20px;
                             spacing: 12px;
 
                             Text {
                                 text: "System Audit";
-                                color: #f0f5f0;
+                                color: #eff8f0;
                                 font-size: 17px;
                                 font-weight: 700;
                             }
 
                             Text {
-                                text: "Inspect processes, services, startup entries and installation records.";
-                                color: #9ba89e;
+                                text: "Scan Registry entries and running processes.";
+                                color: #8da093;
                                 font-size: 12px;
                                 wrap: word-wrap;
+                                vertical-stretch: 1;
                             }
 
                             Button {
-                                text: "Start Audit";
+                                text: root.audit-running
+                                    ? "Scanning..."
+                                    : "Start Audit";
+
+                                enabled: !root.audit-running;
+
+                                clicked => {
+                                    root.start-audit();
+                                }
                             }
                         }
                     }
 
                     Rectangle {
-                        background: #1a211c;
-                        border-radius: 10px;
+                        background: #19221b;
+                        border-radius: 12px;
                         border-width: 1px;
-                        border-color: #303a32;
+                        border-color: #2b3a2f;
 
                         VerticalLayout {
-                            padding: 18px;
+                            padding: 20px;
                             spacing: 12px;
 
                             Text {
                                 text: "Safe Uninstall";
-                                color: #f0f5f0;
+                                color: #eff8f0;
                                 font-size: 17px;
                                 font-weight: 700;
                             }
 
                             Text {
-                                text: "Open the official uninstall process after reviewing the detected installation.";
-                                color: #9ba89e;
+                                text: "Review detected components before removal.";
+                                color: #8da093;
                                 font-size: 12px;
                                 wrap: word-wrap;
+                                vertical-stretch: 1;
                             }
 
                             Button {
-                                text: "Open Uninstaller";
+                                text: "Coming Soon";
+                                enabled: false;
                             }
                         }
                     }
                 }
 
-                Rectangle {
-                    vertical-stretch: 1;
-                    background: transparent;
-                }
+                Spacer {}
 
                 Text {
-                    text: "UltraViewer Remover | Built by NeonGD1667";
-                    color: #647168;
+                    text: "UltraViewer Remover  •  Built with C++ and Slint";
+                    color: #536358;
                     font-size: 11px;
                 }
             }
