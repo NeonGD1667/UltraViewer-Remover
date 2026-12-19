@@ -116,7 +116,11 @@ export component MainWindow inherits Window {
                     font-size: 14px;
                 }
 
-                Spacer {}
+                // Push version label to bottom
+                Rectangle {
+                    background: transparent;
+                    vertical-stretch: 1;
+                }
 
                 Text {
                     text: "Version 0.1.0";
@@ -134,6 +138,7 @@ export component MainWindow inherits Window {
                 padding: 34px;
                 spacing: 22px;
 
+                // Page heading
                 VerticalLayout {
                     spacing: 7px;
 
@@ -151,7 +156,7 @@ export component MainWindow inherits Window {
                     }
                 }
 
-                // Audit status
+                // Audit status card
                 Rectangle {
                     height: 190px;
                     background: #19221b;
@@ -173,7 +178,10 @@ export component MainWindow inherits Window {
                                 font-weight: 700;
                             }
 
-                            Spacer {}
+                            Rectangle {
+                                background: transparent;
+                                horizontal-stretch: 1;
+                            }
 
                             Text {
                                 text: root.audit-running
@@ -203,6 +211,7 @@ export component MainWindow inherits Window {
                     }
                 }
 
+                // Quick actions heading
                 Text {
                     text: "QUICK ACTIONS";
                     color: #82978a;
@@ -210,6 +219,7 @@ export component MainWindow inherits Window {
                     font-weight: 700;
                 }
 
+                // Action cards
                 HorizontalLayout {
                     spacing: 14px;
 
@@ -285,7 +295,11 @@ export component MainWindow inherits Window {
                     }
                 }
 
-                Spacer {}
+                // Push footer to bottom
+                Rectangle {
+                    background: transparent;
+                    vertical-stretch: 1;
+                }
 
                 Text {
                     text: "UltraViewer Remover  •  Built with C++ and Slint";
