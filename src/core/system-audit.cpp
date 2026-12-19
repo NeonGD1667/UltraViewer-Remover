@@ -2,9 +2,11 @@
 #include "core/system-audit.hpp"
 
 #include <windows.h>
+#include <winsvc.h>
 #include <tlhelp32.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <cwctype>
 #include <sstream>
 #include <string>
@@ -19,8 +21,6 @@ constexpr wchar_t kUninstallPath[] =
 
 bool contains_ultraviewer(const std::wstring& value)
 {
-    constexpr wchar_t target[] = L"ultraviewer";
-
     std::wstring normalized = value;
 
     std::transform(
@@ -32,7 +32,52 @@ bool contains_ultraviewer(const std::wstring& value)
         }
     );
 
-    return normalized.find(target) != std::wstring::npos;
+    return normalized.find(L"ultraviewer") != std::wstring::npos;
+}
+
+std::string to_utf8(const std::wstring& value)
+{
+    if (value.empty()) {
+        return {};
+    }
+
+    const int required = WideCharToMultiByte(
+        CP_UTF8,
+        0,
+        value.c_str(),
+        -1,
+        nullptr,
+        0,
+        nullptr,
+        nullptr
+    );
+
+    if (required <= 0) {
+        return {};
+    }
+
+    std::string result(
+        static_cast<std::size_t>(required),
+        '\0'
+    );
+
+    const int converted = WideCharToMultiByte(
+        CP_UTF8,
+        0,
+        value.c_str(),
+        -1,
+        result.data(),
+        required,
+        nullptr,
+        nullptr
+    );
+
+    if (converted <= 0) {
+        return {};
+    }
+
+    result.resize(static_cast<std::size_t>(converted - 1));
+    return result;
 }
 
 std::wstring read_registry_string(
@@ -43,7 +88,7 @@ std::wstring read_registry_string(
     DWORD type = 0;
     DWORD size = 0;
 
-    const LONG query_result = RegQueryValueExW(
+    const LONG query = RegQueryValueExW(
         key,
         value_name,
         nullptr,
@@ -52,7 +97,7 @@ std::wstring read_registry_string(
         &size
     );
 
-    if (query_result != ERROR_SUCCESS ||
+    if (query != ERROR_SUCCESS ||
         (type != REG_SZ && type != REG_EXPAND_SZ) ||
         size < sizeof(wchar_t)) {
         return {};
@@ -63,7 +108,7 @@ std::wstring read_registry_string(
         L'\0'
     );
 
-    const LONG read_result = RegQueryValueExW(
+    const LONG read = RegQueryValueExW(
         key,
         value_name,
         nullptr,
@@ -72,65 +117,31 @@ std::wstring read_registry_string(
         &size
     );
 
-    if (read_result != ERROR_SUCCESS) {
+    if (read != ERROR_SUCCESS) {
         return {};
     }
 
     buffer.back() = L'\0';
-
     return std::wstring(buffer.data());
 }
 
-std::string to_utf8(const std::wstring& value)
+std::string registry_root_name(HKEY root)
 {
-    if (value.empty()) {
-        return {};
+    if (root == HKEY_LOCAL_MACHINE) {
+        return "HKEY_LOCAL_MACHINE";
     }
 
-    const int required_size = WideCharToMultiByte(
-        CP_UTF8,
-        0,
-        value.c_str(),
-        -1,
-        nullptr,
-        0,
-        nullptr,
-        nullptr
-    );
-
-    if (required_size <= 0) {
-        return {};
+    if (root == HKEY_CURRENT_USER) {
+        return "HKEY_CURRENT_USER";
     }
 
-    std::string result(
-        static_cast<std::size_t>(required_size),
-        '\0'
-    );
-
-    const int converted = WideCharToMultiByte(
-        CP_UTF8,
-        0,
-        value.c_str(),
-        -1,
-        result.data(),
-        required_size,
-        nullptr,
-        nullptr
-    );
-
-    if (converted <= 0) {
-        return {};
-    }
-
-    result.resize(static_cast<std::size_t>(converted - 1));
-
-    return result;
+    return "Unknown Registry Root";
 }
 
-void scan_registry_root(
+void scan_registry(
     HKEY root,
-    REGSAM registry_view,
-    const wchar_t* root_name,
+    REGSAM view,
+    const char* view_name,
     std::vector<std::string>& findings
 )
 {
@@ -140,7 +151,7 @@ void scan_registry_root(
         root,
         kUninstallPath,
         0,
-        KEY_READ | registry_view,
+        KEY_READ | view,
         &uninstall_key
     );
 
@@ -149,9 +160,9 @@ void scan_registry_root(
     }
 
     DWORD index = 0;
-    wchar_t subkey_name[512];
 
     while (true) {
+        wchar_t subkey_name[512]{};
         DWORD name_length =
             static_cast<DWORD>(std::size(subkey_name));
 
@@ -170,24 +181,23 @@ void scan_registry_root(
             break;
         }
 
+        ++index;
+
         if (enum_result != ERROR_SUCCESS) {
-            ++index;
             continue;
         }
 
-        ++index;
-
         HKEY app_key = nullptr;
 
-        const LONG app_result = RegOpenKeyExW(
+        const LONG app_open = RegOpenKeyExW(
             uninstall_key,
             subkey_name,
             0,
-            KEY_READ | registry_view,
+            KEY_READ | view,
             &app_key
         );
 
-        if (app_result != ERROR_SUCCESS) {
+        if (app_open != ERROR_SUCCESS) {
             continue;
         }
 
@@ -197,22 +207,55 @@ void scan_registry_root(
         const std::wstring display_version =
             read_registry_string(app_key, L"DisplayVersion");
 
-        if (contains_ultraviewer(display_name) ||
-            contains_ultraviewer(subkey_name)) {
+        const std::wstring publisher =
+            read_registry_string(app_key, L"Publisher");
 
+        const std::wstring install_location =
+            read_registry_string(app_key, L"InstallLocation");
+
+        const std::wstring uninstall_string =
+            read_registry_string(app_key, L"UninstallString");
+
+        const bool matched =
+            contains_ultraviewer(display_name) ||
+            contains_ultraviewer(subkey_name);
+
+        if (matched) {
             std::ostringstream entry;
 
-            entry << "[Registry] "
-                  << root_name
-                  << "\n  Name: "
-                  << to_utf8(display_name.empty()
-                      ? subkey_name
-                      : display_name);
+            entry << "[REGISTRY]\n";
+            entry << "Root: "
+                  << registry_root_name(root) << "\n";
+            entry << "View: " << view_name << "\n";
+            entry << "Key: "
+                  << to_utf8(subkey_name) << "\n";
 
-            if (!display_version.empty()) {
-                entry << "\n  Version: "
-                      << to_utf8(display_version);
-            }
+            entry << "Display name: "
+                  << to_utf8(display_name) << "\n";
+
+            entry << "Version: "
+                  << (display_version.empty()
+                      ? "Unknown"
+                      : to_utf8(display_version))
+                  << "\n";
+
+            entry << "Publisher: "
+                  << (publisher.empty()
+                      ? "Unknown"
+                      : to_utf8(publisher))
+                  << "\n";
+
+            entry << "Install location: "
+                  << (install_location.empty()
+                      ? "Not provided"
+                      : to_utf8(install_location))
+                  << "\n";
+
+            entry << "Uninstall command: "
+                  << (uninstall_string.empty()
+                      ? "Not provided"
+                      : to_utf8(uninstall_string))
+                  << "\n";
 
             findings.push_back(entry.str());
         }
@@ -221,6 +264,194 @@ void scan_registry_root(
     }
 
     RegCloseKey(uninstall_key);
+}
+
+std::wstring service_state_name(DWORD state)
+{
+    switch (state) {
+    case SERVICE_STOPPED:
+        return L"Stopped";
+
+    case SERVICE_START_PENDING:
+        return L"Start pending";
+
+    case SERVICE_STOP_PENDING:
+        return L"Stop pending";
+
+    case SERVICE_RUNNING:
+        return L"Running";
+
+    case SERVICE_CONTINUE_PENDING:
+        return L"Continue pending";
+
+    case SERVICE_PAUSE_PENDING:
+        return L"Pause pending";
+
+    case SERVICE_PAUSED:
+        return L"Paused";
+
+    default:
+        return L"Unknown";
+    }
+}
+
+std::wstring query_service_binary_path(
+    SC_HANDLE service
+)
+{
+    DWORD required_size = 0;
+
+    QueryServiceConfigW(
+        service,
+        nullptr,
+        0,
+        &required_size
+    );
+
+    if (required_size == 0) {
+        return {};
+    }
+
+    std::vector<BYTE> buffer(required_size);
+
+    auto* config =
+        reinterpret_cast<QUERY_SERVICE_CONFIGW*>(
+            buffer.data()
+        );
+
+    if (!QueryServiceConfigW(
+        service,
+        config,
+        required_size,
+        &required_size
+    )) {
+        return {};
+    }
+
+    return config->lpBinaryPathName
+        ? config->lpBinaryPathName
+        : L"";
+}
+
+void scan_services(std::vector<std::string>& findings)
+{
+    SC_HANDLE manager = OpenSCManagerW(
+        nullptr,
+        nullptr,
+        SC_MANAGER_ENUMERATE_SERVICE
+    );
+
+    if (!manager) {
+        findings.push_back(
+            "[SERVICE]\n"
+            "Could not access Service Control Manager."
+        );
+        return;
+    }
+
+    DWORD bytes_needed = 0;
+    DWORD services_returned = 0;
+    DWORD resume_handle = 0;
+
+    EnumServicesStatusExW(
+        manager,
+        SC_ENUM_PROCESS_INFO,
+        SERVICE_WIN32,
+        SERVICE_STATE_ALL,
+        nullptr,
+        0,
+        &bytes_needed,
+        &services_returned,
+        &resume_handle,
+        nullptr
+    );
+
+    if (GetLastError() != ERROR_MORE_DATA ||
+        bytes_needed == 0) {
+        CloseServiceHandle(manager);
+        return;
+    }
+
+    std::vector<BYTE> buffer(bytes_needed);
+
+    if (!EnumServicesStatusExW(
+        manager,
+        SC_ENUM_PROCESS_INFO,
+        SERVICE_WIN32,
+        SERVICE_STATE_ALL,
+        buffer.data(),
+        static_cast<DWORD>(buffer.size()),
+        &bytes_needed,
+        &services_returned,
+        &resume_handle,
+        nullptr
+    )) {
+        CloseServiceHandle(manager);
+        findings.push_back(
+            "[SERVICE]\n"
+            "Service enumeration failed."
+        );
+        return;
+    }
+
+    auto* services =
+        reinterpret_cast<ENUM_SERVICE_STATUS_PROCESSW*>(
+            buffer.data()
+        );
+
+    for (DWORD i = 0; i < services_returned; ++i) {
+        const auto& item = services[i];
+
+        SC_HANDLE service = OpenServiceW(
+            manager,
+            item.lpServiceName,
+            SERVICE_QUERY_CONFIG | SERVICE_QUERY_STATUS
+        );
+
+        std::wstring binary_path;
+
+        if (service) {
+            binary_path = query_service_binary_path(service);
+        }
+
+        const bool matched =
+            contains_ultraviewer(item.lpServiceName) ||
+            contains_ultraviewer(item.lpDisplayName) ||
+            contains_ultraviewer(binary_path);
+
+        if (matched) {
+            std::ostringstream entry;
+
+            entry << "[WINDOWS SERVICE]\n";
+            entry << "Service name: "
+                  << to_utf8(item.lpServiceName) << "\n";
+            entry << "Display name: "
+                  << to_utf8(item.lpDisplayName) << "\n";
+            entry << "Status: "
+                  << to_utf8(
+                      service_state_name(
+                          item.ServiceStatusProcess.dwCurrentState
+                      )
+                  )
+                  << "\n";
+            entry << "Process ID: "
+                  << item.ServiceStatusProcess.dwProcessId
+                  << "\n";
+            entry << "Binary path: "
+                  << (binary_path.empty()
+                      ? "Unavailable"
+                      : to_utf8(binary_path))
+                  << "\n";
+
+            findings.push_back(entry.str());
+        }
+
+        if (service) {
+            CloseServiceHandle(service);
+        }
+    }
+
+    CloseServiceHandle(manager);
 }
 
 void scan_processes(std::vector<std::string>& findings)
@@ -239,16 +470,14 @@ void scan_processes(std::vector<std::string>& findings)
 
     if (Process32FirstW(snapshot, &process)) {
         do {
-            const std::wstring process_name =
-                process.szExeFile;
-
-            if (contains_ultraviewer(process_name)) {
+            if (contains_ultraviewer(process.szExeFile)) {
                 std::ostringstream entry;
 
-                entry << "[Process] "
-                      << to_utf8(process_name)
-                      << "\n  PID: "
-                      << process.th32ProcessID;
+                entry << "[PROCESS]\n";
+                entry << "Name: "
+                      << to_utf8(process.szExeFile) << "\n";
+                entry << "PID: "
+                      << process.th32ProcessID << "\n";
 
                 findings.push_back(entry.str());
             }
@@ -266,63 +495,73 @@ AuditReport SystemAudit::run()
     AuditReport report;
     std::vector<std::string> findings;
 
-    scan_registry_root(
+    // Registry detection
+    scan_registry(
         HKEY_LOCAL_MACHINE,
         KEY_WOW64_64KEY,
-        "HKEY_LOCAL_MACHINE (64-bit)",
+        "64-bit",
         findings
     );
 
-    scan_registry_root(
+    scan_registry(
         HKEY_LOCAL_MACHINE,
         KEY_WOW64_32KEY,
-        "HKEY_LOCAL_MACHINE (32-bit)",
+        "32-bit",
         findings
     );
 
-    scan_registry_root(
+    scan_registry(
         HKEY_CURRENT_USER,
         KEY_WOW64_64KEY,
-        "HKEY_CURRENT_USER (64-bit)",
+        "64-bit",
         findings
     );
 
-    scan_registry_root(
+    scan_registry(
         HKEY_CURRENT_USER,
         KEY_WOW64_32KEY,
-        "HKEY_CURRENT_USER (32-bit)",
+        "32-bit",
         findings
     );
 
+    // Windows service detection
+    scan_services(findings);
+
+    // Running process detection
     scan_processes(findings);
 
     report.found = !findings.empty();
 
-    if (report.found) {
-        report.summary =
-            "Potential UltraViewer components found";
+    std::ostringstream details;
 
-        std::ostringstream details;
+    details << "ULTRAVIEWER SYSTEM AUDIT\n";
+    details << "========================\n\n";
 
-        details << "Audit completed.\n\n";
+    details << "Total matching entries: "
+            << findings.size() << "\n\n";
 
-        for (const auto& finding : findings) {
-            details << finding << "\n\n";
-        }
+    if (findings.empty()) {
+        report.summary = "No matching components detected";
 
-        report.details = details.str();
+        details << "No matching entries were detected in "
+                << "the scanned Registry locations, Windows "
+                << "services or running processes.\n\n";
+
+        details << "Note: This audit does not inspect every "
+                << "file or every possible Registry location.";
     } else {
         report.summary =
-            "No UltraViewer entries detected";
+            "Potential UltraViewer components detected";
 
-        report.details =
-            "The audit did not find matching entries "
-            "in the checked Registry locations or "
-            "running process list.\n\n"
-            "This does not guarantee that every "
-            "UltraViewer-related file or service "
-            "has been removed.";
+        for (const auto& finding : findings) {
+            details << finding << "\n";
+            details << "------------------------\n";
+        }
+
+        details << "\nNo system changes were made.";
     }
+
+    report.details = details.str();
 
     return report;
 }
