@@ -10,15 +10,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: uvr-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build (Windows x64)
     runs-on: windows-latest
-
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [x64]
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -39,15 +39,20 @@ jobs:
         shell: pwsh
         run: |
           cmake -S . -B build -G Ninja `
-            -DCMAKE_C_COMPILER=clang `
             -DCMAKE_CXX_COMPILER=clang++ `
             -DCMAKE_BUILD_TYPE=Release
 
       - name: Build
         run: cmake --build build --config Release
 
+      - name: Run tests
+        run: ctest --test-dir build --output-on-failure -C Release
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: UltraViewer-Remover-${{ matrix.arch }}
-          path: build/
+          name: UltraViewer-Remover-windows-x64
+          path: |
+            build/UltraViewerRemover.exe
+            build/*.dll
+          if-no-files-found: error
