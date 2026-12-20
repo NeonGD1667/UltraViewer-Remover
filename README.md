@@ -5,7 +5,9 @@ A modern Windows utility built with C++26 and Slint.
 ## Features
 
 - Read-only Deep Scan (product Registry keys, services, startup entries, user data, known install files, WER traces and processes)
-- Three-option cleanup flow: Registry Backup + verified vendor uninstall, uninstall without backup, or Cancel
+- Three-option cleanup flow: complete backup + verified vendor uninstall, uninstall without backup, or Cancel
+- Separate, explicitly confirmed post-uninstall Force Cleanup with exact path and service identity checks
+- x86 and x64 MSI packages plus EXE bootstrapper installers built with WiX Toolset v5
 - Cleanup preview with protected-by-default residual candidates
 - Audit history in text, JSONL and CSV formats
 - Windows system diagnostics
@@ -50,7 +52,7 @@ cmake -S . -B build-x86 -G "Visual Studio 17 2022" -A Win32
 cmake --build build-x86 --config Release
 ```
 
-GitHub Actions builds and tests both architectures independently.
+GitHub Actions builds and tests both architectures independently, then packages four installer outputs: `UltraViewerRemover-x86.msi`, `UltraViewerRemover-Setup-x86.exe`, `UltraViewerRemover-x64.msi`, and `UltraViewerRemover-Setup-x64.exe`.
 
 ## Activity History
 
@@ -77,22 +79,15 @@ See [docs/DEEP-SCAN.md](docs/DEEP-SCAN.md) for exact scan locations, result sema
 
 ## Removal flow
 
-The **Backup** option exports exact UltraViewer-related Registry keys to `%LOCALAPPDATA%\\UltraViewerRemover\\Backups` before launching the verified vendor uninstaller. If no matching key can be exported, removal is aborted. **No** launches the same verified, signed vendor uninstaller without creating a backup. **Cancel** makes no changes. Both removal paths re-run Deep Scan immediately before acting and require one unambiguous install directory plus a valid Authenticode signature and UltraViewer product metadata on `unins000.exe`. After the vendor wizard completes, run Deep Scan again to review remaining traces.
+**Backup** exports exact UltraViewer-related Registry keys and copies exact product-named data folders to `%LOCALAPPDATA%\\UltraViewerRemover\\Backups` before launching the verified vendor uninstaller. If the backup is incomplete, removal is aborted. **No** launches the same verified, signed vendor uninstaller without creating a backup. **Cancel** makes no changes. Both removal paths re-run Deep Scan immediately before acting and require one unambiguous install directory plus a valid Authenticode signature and UltraViewer product metadata on `unins000.exe`.
 
-The tool does not force-delete user data, Windows Error Reporting data, ambiguous Registry entries, or system components based only on a matching name. The vendor uninstaller performs the main application removal.
+After the vendor wizard completes successfully, use **Force Cleanup Leftovers** and confirm separately. This phase requires the remover to be started with administrator privileges under the same Windows account. It removes exact UltraViewer folders from that account's AppData and the machine ProgramData root. It removes `UltraViewService` only when the live ImagePath resolves to the exact service binary inside the audited install directory and the binary passes Authenticode and ProductName checks. It removes the HKLM product key only when a live value references that same install path. If service verification fails, the service and Program Files folders are retained.
+
+HKCU `UltraViewer_Desktop` settings, startup entries/shortcuts, Windows Error Reporting, unknown paths and other Windows user profiles remain protected. See [docs/ULTRAVIEWER-IDENTIFIERS.md](docs/ULTRAVIEWER-IDENTIFIERS.md) for the complete deletion gates.
 
 ## Safety
 
-The current System Audit and Diagnostics implementations are read-only on both architectures. Registry and Windows Service matches are reported as protected cleanup candidates; they are not deleted.
-
-It does not:
-- Delete Registry entries
-- Delete application files
-- Terminate processes
-- Disable Windows security features
-
-Removal functionality will require explicit user confirmation
-and additional safety checks.
+The Deep Scan remains read-only. Destructive actions are limited to the explicit uninstall and separately confirmed post-uninstall cleanup phases. Cleanup does not follow reparse points, remove unrelated startup entries, clear WER reports, or touch other Windows profiles. The cleanup implementation still requires validation against a real UltraViewer installation on supported Windows versions; test in a disposable VM or snapshot first..
 
 ## License
 
