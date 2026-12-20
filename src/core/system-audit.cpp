@@ -50,6 +50,23 @@ bool contains_ultraviewer(const std::wstring& value)
     return normalized.find(L"ultraviewer") != std::wstring::npos;
 }
 
+std::wstring from_utf8(const std::string& value)
+{
+    if (value.empty()) return {};
+    const int required = MultiByteToWideChar(
+        CP_UTF8, MB_ERR_INVALID_CHARS, value.c_str(),
+        static_cast<int>(value.size()), nullptr, 0
+    );
+    if (required <= 0) return {};
+    std::wstring result(static_cast<std::size_t>(required), L'\0');
+    const int converted = MultiByteToWideChar(
+        CP_UTF8, MB_ERR_INVALID_CHARS, value.c_str(),
+        static_cast<int>(value.size()), result.data(), required
+    );
+    if (converted != required) return {};
+    return result;
+}
+
 std::string to_utf8(const std::wstring& value)
 {
     if (value.empty()) {
@@ -590,7 +607,7 @@ void report_directory_if_present(
     CleanupCandidate candidate;
     candidate.kind = CleanupTargetKind::File;
     candidate.risk = CleanupRisk::Protected;
-    candidate.display_name = path.filename().string();
+    candidate.display_name = to_utf8(path.filename().wstring());
     candidate.exact_target = to_utf8(path.wstring());
     candidate.evidence =
         std::string("Exact product-named directory discovered in ") +
@@ -790,9 +807,8 @@ void scan_user_data_and_install_files(
     for (const auto& item : current_candidates) {
         if (item.kind != CleanupTargetKind::File || item.exact_target.empty())
             continue;
-        const auto install = std::filesystem::path(
-            std::wstring(item.exact_target.begin(), item.exact_target.end())
-        );
+        const auto install = std::filesystem::path(from_utf8(item.exact_target));
+        if (install.empty()) continue;
         for (const auto* filename : known_files) {
             const auto target = install / filename;
             std::error_code ec;
