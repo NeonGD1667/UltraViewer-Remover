@@ -272,7 +272,7 @@ void scan_registry(
             candidate.exact_target =
                 registry_root_name(root) + "\\" +
                 to_utf8(kUninstallPath) + "\\" +
-                to_utf8(subkey_name);
+                to_utf8(subkey_name) + " (" + view_name + ")";
             candidate.evidence =
                 std::string("Uninstall entry matched product name or subkey text; view: ") +
                 view_name +
