@@ -1,4 +1,3 @@
-
 # UltraViewer Remover
 
 A modern Windows utility built with C++26 and Slint.
@@ -7,9 +6,10 @@ A modern Windows utility built with C++26 and Slint.
 
 - Read-only system audit
 - Windows Registry inspection
+- Windows service inspection
 - Running process inspection
+- Persistent audit history in the user's Local AppData folder
 - Modern desktop UI
-- Asynchronous audit execution
 
 ## Tech Stack
 
@@ -33,6 +33,16 @@ A modern Windows utility built with C++26 and Slint.
 cmake -S . -B build -G Ninja
 cmake --build build --config Release
 ```
+
+## Activity History
+
+Each completed audit is appended to:
+
+```text
+%LOCALAPPDATA%\UltraViewerRemover\activity.log
+```
+
+The log records the local timestamp, audit result, and report details. It is stored per Windows user and is not uploaded anywhere.
 
 ## Project Structure
 
