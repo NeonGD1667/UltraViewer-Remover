@@ -144,6 +144,41 @@ std::string AuditHistory::csv_file_path()
         path_to_utf8(directory + L"\\activity.csv");
 }
 
+bool AuditHistory::append_action(
+    const std::string& action,
+    const std::string& result,
+    std::string& error
+)
+{
+    const auto directory = history_directory();
+    if (directory.empty()) {
+        error = "LOCALAPPDATA environment variable is unavailable.";
+        return false;
+    }
+    if (!CreateDirectoryW(directory.c_str(), nullptr) &&
+        GetLastError() != ERROR_ALREADY_EXISTS) {
+        error = "Could not create the activity log directory.";
+        return false;
+    }
+
+    const auto path = std::filesystem::path(directory) / L"activity.log";
+    std::ofstream output(path, std::ios::binary | std::ios::app);
+    if (!output) {
+        error = "Could not open the activity log file for writing.";
+        return false;
+    }
+    output << "==================================================\n";
+    output << "Action time: " << current_timestamp() << "\n";
+    output << "Action: " << action << "\n";
+    output << "Result: " << result << "\n\n";
+    output.flush();
+    if (!output) {
+        error = "Could not append the cleanup action to activity.log.";
+        return false;
+    }
+    return true;
+}
+
 bool AuditHistory::append(
     const AuditReport& report,
     std::string& error
