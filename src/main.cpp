@@ -4,6 +4,7 @@
 #include "core/system-diagnostics.hpp"
 #include "core/uninstaller.hpp"
 #include "core/cleanup-backup.hpp"
+#include "core/force-cleanup.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -16,6 +17,7 @@ int main()
 {
     auto main_window = MainWindow::create();
     std::optional<uvr::core::AuditReport> latest_report;
+    bool uninstaller_was_launched = false;
 
     auto resolve_install_directory = [&latest_report](std::string& error)
         -> std::optional<std::string> {
@@ -215,6 +217,8 @@ int main()
                         "; verified vendor uninstaller launched.",
                     log_error
                 );
+                uninstaller_was_launched = true;
+                main_window->set_force_cleanup_available(true);
                 main_window->set_audit_status(
                     slint::SharedString("Backup saved — uninstaller launched")
                 );
@@ -268,6 +272,8 @@ int main()
                     "Verified vendor uninstaller launched; user chose to skip backup.",
                     log_error
                 );
+                uninstaller_was_launched = true;
+                main_window->set_force_cleanup_available(true);
                 main_window->set_audit_status(
                     slint::SharedString("UltraViewer uninstaller launched")
                 );
@@ -294,6 +300,92 @@ int main()
             }
         }
     );
+
+
+    main_window->on_request_force_cleanup(
+        [main_window, &uninstaller_was_launched, &latest_report]() {
+            if (!uninstaller_was_launched) {
+                main_window->set_audit_status(
+                    slint::SharedString("Launch the vendor uninstaller first")
+                );
+                main_window->set_audit_details(slint::SharedString(
+                    "Start the verified UltraViewer uninstaller, finish its wizard, "
+                    "then return here and choose Force Cleanup Leftovers."
+                ));
+                return;
+            }
+            try {
+                latest_report = uvr::core::SystemAudit::run();
+                main_window->set_audit_status(
+                    slint::SharedString("Post-uninstall scan ready")
+                );
+                main_window->set_audit_details(slint::SharedString(
+                    "A fresh audit was completed. Review the warning in the "
+                    "Force Cleanup confirmation before proceeding."
+                ));
+                main_window->set_force_cleanup_dialog_visible(true);
+            } catch (...) {
+                main_window->set_audit_status(
+                    slint::SharedString("Post-uninstall scan failed")
+                );
+                main_window->set_audit_details(slint::SharedString(
+                    "Cleanup was not started. Run Deep Scan again and retry."
+                ));
+            }
+        }
+    );
+
+    main_window->on_confirm_force_cleanup(
+        [main_window, &latest_report, &uninstaller_was_launched]() {
+            main_window->set_force_cleanup_dialog_visible(false);
+            if (!uninstaller_was_launched) return;
+            std::string details;
+            std::string error;
+            if (!uvr::core::force_cleanup_verified_traces(details, error)) {
+                std::string log_error;
+                uvr::core::AuditHistory::append_action(
+                    "Force cleanup", "Cleanup stopped: " + error, log_error
+                );
+                main_window->set_audit_status(
+                    slint::SharedString("Force cleanup incomplete")
+                );
+                main_window->set_audit_details(
+                    slint::SharedString(error + "\\n" + details)
+                );
+                return;
+            }
+
+            std::string log_error;
+            uvr::core::AuditHistory::append_action(
+                "Force cleanup", details, log_error
+            );
+            uninstaller_was_launched = false;
+            main_window->set_force_cleanup_available(false);
+            try {
+                latest_report = uvr::core::SystemAudit::run();
+                details += "\\n\\nPost-cleanup audit:\\n";
+                details += latest_report->summary;
+                details += "\\n";
+                details += latest_report->details;
+            } catch (...) {
+                details += "\\n\\nPost-cleanup audit could not be completed.";
+            }
+            main_window->set_audit_status(
+                slint::SharedString("Force cleanup finished")
+            );
+            main_window->set_audit_details(slint::SharedString(details));
+        }
+    );
+
+    main_window->on_cancel_force_cleanup([main_window]() {
+        main_window->set_force_cleanup_dialog_visible(false);
+        main_window->set_audit_status(
+            slint::SharedString("Force cleanup cancelled")
+        );
+        main_window->set_audit_details(slint::SharedString(
+            "No post-uninstall cleanup was performed."
+        ));
+    });
 
     main_window->on_cancel_cleanup([main_window]() {
         std::string log_error;
