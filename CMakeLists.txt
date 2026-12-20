@@ -24,6 +24,7 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(Slint)
 
 find_package(Threads REQUIRED)
+include(CTest)
 
 add_executable(UltraViewerRemover
     src/main.cpp
@@ -83,5 +84,22 @@ elseif(MSVC)
     target_compile_options(UltraViewerRemover PRIVATE
         /W4
         /permissive-
+    )
+endif()
+
+if(BUILD_TESTING)
+    add_executable(UVR-CleanupPreview-Tests
+        tests/cleanup-preview-tests.cpp
+        src/core/cleanup-preview.cpp
+    )
+
+    target_include_directories(UVR-CleanupPreview-Tests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+
+    add_test(
+        NAME cleanup-preview-safety
+        COMMAND UVR-CleanupPreview-Tests
     )
 endif()
