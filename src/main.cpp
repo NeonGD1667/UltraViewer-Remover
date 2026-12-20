@@ -18,6 +18,7 @@ int main()
     auto main_window = MainWindow::create();
     std::optional<uvr::core::AuditReport> latest_report;
     bool uninstaller_was_launched = false;
+    std::string verified_install_directory;
 
     auto resolve_install_directory = [&latest_report](std::string& error)
         -> std::optional<std::string> {
@@ -172,7 +173,7 @@ int main()
     });
 
     main_window->on_backup_cleanup(
-        [main_window, &latest_report, &resolve_install_directory]() {
+        [main_window, &latest_report, &resolve_install_directory, &verified_install_directory]() {
             main_window->set_cleanup_dialog_visible(false);
             // Re-run the audit immediately before backup/removal so the install
             // path is not trusted solely from an earlier scan.
@@ -217,6 +218,7 @@ int main()
                     log_error
                 );
                 uninstaller_was_launched = true;
+                verified_install_directory = *install_directory;
                 main_window->set_force_cleanup_available(true);
                 main_window->set_audit_status(
                     slint::SharedString("Backup saved — uninstaller launched")
@@ -332,12 +334,13 @@ int main()
     );
 
     main_window->on_confirm_force_cleanup(
-        [main_window, &latest_report, &uninstaller_was_launched]() {
+        [main_window, &latest_report, &uninstaller_was_launched, &verified_install_directory]() {
             main_window->set_force_cleanup_dialog_visible(false);
             if (!uninstaller_was_launched) return;
             std::string details;
             std::string error;
-            if (!uvr::core::force_cleanup_verified_traces(details, error)) {
+            if (!uvr::core::force_cleanup_verified_traces(
+                    verified_install_directory, details, error)) {
                 std::string log_error;
                 uvr::core::AuditHistory::append_action(
                     "Force cleanup", "Cleanup stopped: " + error, log_error
@@ -356,6 +359,7 @@ int main()
                 "Force cleanup", details, log_error
             );
             uninstaller_was_launched = false;
+            verified_install_directory.clear();
             main_window->set_force_cleanup_available(false);
             try {
                 latest_report = uvr::core::SystemAudit::run();
