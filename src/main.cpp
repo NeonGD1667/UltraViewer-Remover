@@ -6,12 +6,30 @@
 #include "core/cleanup-backup.hpp"
 #include "core/force-cleanup.hpp"
 
+#include <windows.h>
+
 #include <algorithm>
 #include <cstddef>
 #include <vector>
 #include <exception>
 #include <optional>
 #include <string>
+
+namespace {
+
+bool is_process_elevated()
+{
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return false;
+    TOKEN_ELEVATION elevation{};
+    DWORD returned = 0;
+    const BOOL queried = GetTokenInformation(
+        token, TokenElevation, &elevation, sizeof(elevation), &returned);
+    CloseHandle(token);
+    return queried && elevation.TokenIsElevated != 0;
+}
+
+} // namespace
 
 int main()
 {
@@ -175,6 +193,13 @@ int main()
     main_window->on_backup_cleanup(
         [main_window, &latest_report, &resolve_install_directory, &verified_install_directory]() {
             main_window->set_cleanup_dialog_visible(false);
+            if (!is_process_elevated()) {
+                main_window->set_audit_status(slint::SharedString("Administrator privileges required"));
+                main_window->set_audit_details(slint::SharedString(
+                    "Close UltraViewer Remover, relaunch it with Run as administrator under the same Windows account, then run Deep Scan again. No changes were made."
+                ));
+                return;
+            }
             // Re-run the audit immediately before backup/removal so the install
             // path is not trusted solely from an earlier scan.
             latest_report = uvr::core::SystemAudit::run();
@@ -249,6 +274,13 @@ int main()
     main_window->on_skip_backup_cleanup(
         [main_window, &latest_report, &resolve_install_directory, &verified_install_directory]() {
             main_window->set_cleanup_dialog_visible(false);
+            if (!is_process_elevated()) {
+                main_window->set_audit_status(slint::SharedString("Administrator privileges required"));
+                main_window->set_audit_details(slint::SharedString(
+                    "Close UltraViewer Remover, relaunch it with Run as administrator under the same Windows account, then run Deep Scan again. No changes were made."
+                ));
+                return;
+            }
             // Revalidate the installation immediately before starting removal.
             latest_report = uvr::core::SystemAudit::run();
             std::string error;
@@ -272,6 +304,7 @@ int main()
                     log_error
                 );
                 uninstaller_was_launched = true;
+                verified_install_directory = *install_directory;
                 main_window->set_force_cleanup_available(true);
                 main_window->set_audit_status(
                     slint::SharedString("UltraViewer uninstaller launched")
