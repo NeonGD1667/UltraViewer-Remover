@@ -39,6 +39,10 @@ ambiguous.
 
 ## Current implementation boundary
 
-This repository currently performs read-only detection and diagnostics.
-The cleanup preview data model is added, but destructive Registry/service/file
-operations remain disabled until backup and restore are implemented and tested.
+This repository currently performs read-only detection and diagnostics. The
+Backup First confirmation UI exposes Backup, No — continue, and Cancel. The
+first two choices are deliberately fail-closed: all candidates currently have
+unverified ownership, so neither choice creates a backup nor removes anything.
+Cancel simply closes the confirmation. Destructive Registry/service/file
+operations remain disabled until product identity verification, resource-type
+backups, restore tests, and immediate pre-operation revalidation are implemented.
