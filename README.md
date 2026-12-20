@@ -34,10 +34,19 @@ A modern Windows utility built with C++26 and Slint.
 
 ## Build
 
+The project supports Windows x86 (32-bit) and x64 (64-bit). Use a Visual Studio 2022 generator with the matching architecture.
+
 ```powershell
-cmake -S . -B build -G Ninja
-cmake --build build --config Release
+# x64
+cmake -S . -B build-x64 -G "Visual Studio 17 2022" -A x64
+cmake --build build-x64 --config Release
+
+# x86
+cmake -S . -B build-x86 -G "Visual Studio 17 2022" -A Win32
+cmake --build build-x86 --config Release
 ```
+
+GitHub Actions builds and tests both architectures independently.
 
 ## Activity History
 
@@ -60,7 +69,7 @@ src/main.cpp        Application entry point
 
 ## Safety
 
-The current System Audit and Diagnostics implementations are read-only.
+The current System Audit and Diagnostics implementations are read-only on both architectures. Registry and Windows Service matches are reported as protected cleanup candidates; they are not deleted.
 
 It does not:
 - Delete Registry entries
