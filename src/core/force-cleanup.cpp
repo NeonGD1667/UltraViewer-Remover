@@ -130,11 +130,13 @@ bool remove_exact_product_directory(const std::wstring& base,
     }
 
     if (!remove_tree_without_following_reparse_points(canonical_target, ec)) {
-        error = "Could not completely remove ";
-        error += label;
-        error += ": ";
-        error += ec.message();
-        return false;
+        details += "PARTIALLY REMOVED / RETAINED: ";
+        details += label;
+        details += " (";
+        details += ec.message();
+        details += ").\\n";
+        ec.clear();
+        return true;
     }
     details += "REMOVED: ";
     details += label;
@@ -201,7 +203,8 @@ bool force_cleanup_verified_traces(std::string& details, std::string& error)
             }
         }
 
-        const std::array<std::pair<const wchar_t*, const wchar_t*>, 2> install_roots{{
+        const std::array<std::pair<const wchar_t*, const wchar_t*>, 3> install_roots{{
+            {L"ProgramW6432", L"64-bit Program Files"},
             {L"ProgramFiles", L"Program Files"},
             {L"ProgramFiles(x86)", L"Program Files (x86)"}
         }};
