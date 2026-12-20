@@ -105,7 +105,8 @@ std::wstring read_registry_string(
 
     if (query != ERROR_SUCCESS ||
         (type != REG_SZ && type != REG_EXPAND_SZ) ||
-        size < sizeof(wchar_t)) {
+        size < sizeof(wchar_t) ||
+        size > 1024u * 1024u) {
         return {};
     }
 
