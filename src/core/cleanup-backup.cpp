@@ -267,6 +267,7 @@ bool create_registry_backup(
             }
         }
         std::size_t backed_up_data_files = 0;
+        std::size_t backed_up_data_directories = 0;
         const std::vector<std::pair<const wchar_t*, const wchar_t*>> data_roots{
             {L"APPDATA", L"Roaming-AppData"},
             {L"LOCALAPPDATA", L"Local-AppData"},
@@ -285,10 +286,12 @@ bool create_registry_backup(
             std::string copy_error;
             if (!copy_product_data_directory(
                     source, destination, backed_up_data_files, copy_error)) {
+                manifest.close();
                 std::filesystem::remove_all(backup_root, ec);
                 error = copy_error + " Backup was incomplete; cleanup was aborted.";
                 return false;
             }
+            ++backed_up_data_directories;
             manifest << "DATA BACKUP: " << to_utf8(source.wstring()) << "\n";
         }
 
@@ -296,7 +299,7 @@ bool create_registry_backup(
                  << "\nBacked-up data file count: " << backed_up_data_files << "\n";
         manifest.close();
 
-        if (exported == 0 && backed_up_data_files == 0) {
+        if (exported == 0 && backed_up_data_directories == 0) {
             std::filesystem::remove_all(backup_root, ec);
             error = "No Registry keys could be exported. Removal was aborted.";
             return false;
