@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+    <Package
+        Name="UltraViewer Remover"
+        Manufacturer="NeonGD1667"
+        Version="0.1.0"
+        UpgradeCode="$(var.UpgradeCode)"
+        Scope="perMachine"
+>
+
+        <MajorUpgrade DowngradeErrorMessage="A newer version of UltraViewer Remover is already installed." />
+        <MediaTemplate EmbedCab="yes" />
+
+        <StandardDirectory Id="ProgramFiles6432Folder">
+            <Directory Id="INSTALLFOLDER" Name="UltraViewer Remover" />
+        </StandardDirectory>
+
+        <StandardDirectory Id="ProgramMenuFolder">
+            <Directory Id="ProgramMenuDir" Name="UltraViewer Remover" />
+        </StandardDirectory>
+
+        <Feature Id="MainFeature" Title="UltraViewer Remover" Level="1">
+            <ComponentGroupRef Id="ApplicationFiles" />
+            <ComponentGroupRef Id="StartMenuEntries" />
+        </Feature>
+    </Package>
+
+    <Fragment>
+        <ComponentGroup Id="ApplicationFiles" Directory="INSTALLFOLDER">
+            <Files
+                Include="$(var.BuildDir)\**"
+                Exclude="$(var.BuildDir)\**\*.pdb;$(var.BuildDir)\**\*.ilk;$(var.BuildDir)\**\*.obj;$(var.BuildDir)\**\*.lib;$(var.BuildDir)\**\UVR-*-Tests.exe" />
+        </ComponentGroup>
+
+        <ComponentGroup Id="StartMenuEntries" Directory="ProgramMenuDir">
+            <Component Id="StartMenuShortcut" Guid="*">
+                <Shortcut
+                    Id="UltraViewerRemoverShortcut"
+                    Name="UltraViewer Remover"
+                    Target="[INSTALLFOLDER]UltraViewerRemover.exe"
+                    WorkingDirectory="INSTALLFOLDER" />
+                <RemoveFolder Id="RemoveProgramMenuFolder" Directory="ProgramMenuDir" On="uninstall" />
+                <RegistryValue
+                    Root="HKLM"
+                    Key="Software\NeonGD1667\UltraViewerRemover"
+                    Name="Installed"
+                    Type="integer"
+                    Value="1"
+                    KeyPath="yes" />
+            </Component>
+        </ComponentGroup>
+    </Fragment>
+</Wix>

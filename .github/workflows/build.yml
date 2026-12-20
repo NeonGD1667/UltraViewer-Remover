@@ -1,20 +1,38 @@
-name: Build UltraViewer Remover
+name: Build and Package UltraViewer Remover
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main, feat/uvr-audit-suite-cpp26]
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
 
+concurrency:
+  group: uvr-build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    name: Build (${{ matrix.arch }})
-    runs-on: windows-latest
-
+    name: Build (Windows ${{ matrix.arch }})
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        arch: [x64, x86]
+        include:
+          - arch: x86
+            configure_preset: windows-x86
+            build_preset: release-x86
+            test_preset: test-x86
+            artifact: UltraViewer-Remover-windows-x86
+          - arch: x64
+            configure_preset: windows-x64
+            build_preset: release-x64
+            test_preset: test-x64
+            artifact: UltraViewer-Remover-windows-x64
 
     steps:
       - name: Checkout repository
@@ -23,27 +41,97 @@ jobs:
       - name: Setup CMake
         uses: lukka/get-cmake@latest
 
-      - name: Setup Ninja
-        uses: seanmiddleditch/gha-setup-ninja@master
-
-      - name: Setup Clang
-        uses: egor-tensin/setup-clang@v1
-        with:
-          version: latest
-
-      - name: Configure
+      - name: Verify Visual Studio 2026 generator support
         shell: pwsh
         run: |
-          cmake -S . -B build -G Ninja `
-            -DCMAKE_C_COMPILER=clang `
-            -DCMAKE_CXX_COMPILER=clang++ `
-            -DCMAKE_BUILD_TYPE=Release
+          $versionLine = cmake --version | Select-Object -First 1
+          Write-Host "Using $versionLine"
+          if ($versionLine -notmatch 'cmake version (\d+)\.(\d+)\.(\d+)') {
+            throw "Could not parse the installed CMake version."
+          }
+          $major = [int]$Matches[1]
+          $minor = [int]$Matches[2]
+          if ($major -lt 4 -or ($major -eq 4 -and $minor -lt 2)) {
+            throw "CMake 4.2 or newer is required for Visual Studio 18 2026."
+          }
+          $generators = cmake --help
+          if (($generators -join "`n") -notmatch 'Visual Studio 18 2026') {
+            throw "Installed CMake does not advertise Visual Studio 18 2026."
+          }
+
+      - name: Configure
+        run: cmake --preset ${{ matrix.configure_preset }}
 
       - name: Build
-        run: cmake --build build --config Release
+        run: cmake --build --preset ${{ matrix.build_preset }} --parallel
 
-      - name: Upload build artifact
+      - name: Run tests
+        run: ctest --preset ${{ matrix.test_preset }}
+
+      - name: Upload build payload
         uses: actions/upload-artifact@v4
         with:
-          name: UltraViewer-Remover-${{ matrix.arch }}
-          path: build/
+          name: ${{ matrix.artifact }}
+          path: |
+            build/${{ matrix.arch }}/Release/UltraViewerRemover.exe
+            build/${{ matrix.arch }}/Release/*.dll
+          if-no-files-found: error
+
+  package:
+    name: Package MSI and EXE installers
+    needs: build
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install WiX Toolset v5
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add WixToolset.Bal.wixext
+
+      - name: Download x86 and x64 build payloads
+        uses: actions/download-artifact@v4
+        with:
+          pattern: UltraViewer-Remover-windows-*
+          path: staging
+          merge-multiple: false
+
+      - name: Build x86 MSI and EXE bootstrapper
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          $buildDir = (Resolve-Path "staging/UltraViewer-Remover-windows-x86").Path
+          wix build -arch x86 -d "BuildDir=$buildDir" -d UpgradeCode=8A0C3B64-0A70-4D6C-9A17-9C23D5A1C101 -o artifacts/UltraViewerRemover-x86.msi packaging/Product.wxs
+          wix build -ext WixToolset.Bal.wixext -arch x86 -d MsiPath="$((Resolve-Path 'artifacts/UltraViewerRemover-x86.msi').Path)" -d BundleUpgradeCode=8A0C3B64-0A70-4D6C-9A17-9C23D5A1C102 -o artifacts/UltraViewerRemover-Setup-x86.exe packaging/Bundle.wxs
+
+      - name: Build x64 MSI and EXE bootstrapper
+        shell: pwsh
+        run: |
+          $buildDir = (Resolve-Path "staging/UltraViewer-Remover-windows-x64").Path
+          wix build -arch x64 -d "BuildDir=$buildDir" -d UpgradeCode=8A0C3B64-0A70-4D6C-9A17-9C23D5A1C201 -o artifacts/UltraViewerRemover-x64.msi packaging/Product.wxs
+          wix build -ext WixToolset.Bal.wixext -arch x64 -d MsiPath="$((Resolve-Path 'artifacts/UltraViewerRemover-x64.msi').Path)" -d BundleUpgradeCode=8A0C3B64-0A70-4D6C-9A17-9C23D5A1C202 -o artifacts/UltraViewerRemover-Setup-x64.exe packaging/Bundle.wxs
+
+      - name: Validate installer outputs
+        shell: pwsh
+        run: |
+          $expected = @(
+            "artifacts/UltraViewerRemover-x86.msi",
+            "artifacts/UltraViewerRemover-Setup-x86.exe",
+            "artifacts/UltraViewerRemover-x64.msi",
+            "artifacts/UltraViewerRemover-Setup-x64.exe"
+          )
+          foreach ($file in $expected) {
+            if (!(Test-Path $file) -or (Get-Item $file).Length -le 0) {
+              throw "Installer output missing or empty: $file"
+            }
+          }
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: UltraViewer-Remover-installers
+          path: artifacts/*
+          if-no-files-found: error

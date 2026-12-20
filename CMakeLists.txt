@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.25)
+cmake_minimum_required(VERSION 4.2)
 
 project(UltraViewerRemover
     VERSION 0.1.0
@@ -24,11 +24,18 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(Slint)
 
 find_package(Threads REQUIRED)
+include(CTest)
 
 add_executable(UltraViewerRemover
     src/main.cpp
     src/core/system-audit.cpp
     src/core/audit-history.cpp
+    src/core/audit-collection.cpp
+    src/core/system-diagnostics.cpp
+    src/core/cleanup-preview.cpp
+    src/core/cleanup-backup.cpp
+    src/core/uninstaller.cpp
+    src/core/force-cleanup.cpp
 )
 
 slint_target_sources(
@@ -58,6 +65,9 @@ if(WIN32)
     target_link_libraries(UltraViewerRemover
         PRIVATE
             advapi32
+            shell32
+            wintrust
+            version
     )
 
     add_custom_command(
@@ -80,5 +90,37 @@ elseif(MSVC)
     target_compile_options(UltraViewerRemover PRIVATE
         /W4
         /permissive-
+    )
+endif()
+
+if(BUILD_TESTING)
+    add_executable(UVR-CleanupPreview-Tests
+        tests/cleanup-preview-tests.cpp
+        src/core/cleanup-preview.cpp
+    )
+
+    target_include_directories(UVR-CleanupPreview-Tests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+
+    add_test(
+        NAME cleanup-preview-safety
+        COMMAND UVR-CleanupPreview-Tests
+    )
+
+    add_executable(UVR-AuditCollection-Tests
+        tests/audit-collection-tests.cpp
+        src/core/audit-collection.cpp
+    )
+
+    target_include_directories(UVR-AuditCollection-Tests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+
+    add_test(
+        NAME audit-collection-capacity
+        COMMAND UVR-AuditCollection-Tests
     )
 endif()
