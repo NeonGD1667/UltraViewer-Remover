@@ -114,7 +114,7 @@ export component MainWindow inherits Window {
                     spacing: 11px;
                     alignment: center;
                     Text { text: "◉"; color: #7f9988; font-size: 15px; }
-                    Text { text: "System Audit"; color: #b2c2b7; font-size: 13px; }
+                    Text { text: "Deep Scan"; color: #b2c2b7; font-size: 13px; }
                 }
                 HorizontalLayout {
                     padding-left: 13px;
@@ -257,7 +257,7 @@ export component MainWindow inherits Window {
                                         background: root.audit-running ? #f0c46b : #78df98;
                                     }
                                     Text {
-                                        text: root.audit-running ? "SCANNING" : "READ-ONLY AUDIT";
+                                        text: root.audit-running ? "SCANNING" : "READ-ONLY DEEP SCAN";
                                         color: root.audit-running ? #f0c46b : #9cebb2;
                                         font-size: 9px;
                                         font-weight: 800;
@@ -323,20 +323,20 @@ export component MainWindow inherits Window {
                                 }
                             }
                             Text {
-                                text: "System Audit";
+                                text: "Deep System Scan";
                                 color: #edf6ef;
                                 font-size: 16px;
                                 font-weight: 800;
                             }
                             Text {
-                                text: "Inspect Registry entries, services and running processes for UltraViewer traces.";
+                                text: "Inspect product Registry keys, services, startup entries, user data, install files and Windows error reports.";
                                 color: #879b8d;
                                 font-size: 11px;
                                 wrap: word-wrap;
                                 vertical-stretch: 1;
                             }
                             Button {
-                                text: root.audit-running ? "Scanning..." : "Start Audit";
+                                text: root.audit-running ? "Scanning..." : "Start Deep Scan";
                                 enabled: !root.audit-running;
                                 clicked => { root.start-audit(); }
                             }
