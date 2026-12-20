@@ -31,4 +31,6 @@ A future cleanup executor must re-audit immediately before acting and require al
 7. The product key is removed only when its live values independently correlate with the same install directory. Never delete broad parent keys, generic Windows keys, or unrelated uninstall entries.
 8. Every attempted action and its result is written to the local activity log.
 
-The current build intentionally does **not** delete Registry keys or services. The public evidence above is not strong enough to safely assume ownership on an arbitrary machine, and the backup/restore path has not yet been implemented and tested.
+The current cleanup flow does not force-delete residual Registry keys or services. **Backup** exports exact product-related Registry keys to the user's local UVR backup folder and aborts if no key can be exported; after that it launches the signed, metadata-verified vendor uninstaller. **No** launches that same verified uninstaller without a backup. **Cancel** performs no action.
+
+The vendor uninstaller performs the main application removal. Run Deep Scan again after its wizard completes. Residual service/Registry deletion remains gated until the live service ImagePath, binary signature/product metadata, exact key ownership, and restore behavior have been validated on supported Windows versions. User data and WER diagnostic data remain protected.
