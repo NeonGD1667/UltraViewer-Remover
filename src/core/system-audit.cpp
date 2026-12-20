@@ -548,14 +548,16 @@ AuditReport SystemAudit::run()
         HKEY_CURRENT_USER,
         KEY_WOW64_64KEY,
         "64-bit",
-        findings
+        findings,
+        cleanup_candidates
     );
 
     scan_registry(
         HKEY_CURRENT_USER,
         KEY_WOW64_32KEY,
         "32-bit",
-        findings
+        findings,
+        cleanup_candidates
     );
 
     // Windows service detection
