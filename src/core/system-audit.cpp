@@ -1,6 +1,7 @@
 
 #include "core/system-audit.hpp"
 #include "core/audit-collection.hpp"
+#include "core/cleanup-preview.hpp"
 
 #include <windows.h>
 #include <winsvc.h>
@@ -143,7 +144,8 @@ void scan_registry(
     HKEY root,
     REGSAM view,
     const char* view_name,
-    AuditFindingList& findings
+    AuditFindingList& findings,
+    std::vector<CleanupCandidate>& candidates
 )
 {
     HKEY uninstall_key = nullptr;
@@ -259,6 +261,20 @@ void scan_registry(
                   << "\n";
 
             append_finding(findings, entry.str());
+
+            CleanupCandidate candidate;
+            candidate.kind = CleanupTargetKind::RegistryKey;
+            candidate.risk = CleanupRisk::Protected;
+            candidate.display_name = to_utf8(display_name);
+            candidate.exact_target =
+                registry_root_name(root) + "\\" +
+                to_utf8(kUninstallPath) + "\\" +
+                to_utf8(subkey_name);
+            candidate.evidence =
+                "Uninstall entry matched product name or subkey text; "
+                "ownership has not yet been independently verified.";
+            candidate.identity_verified = false;
+            candidates.push_back(std::move(candidate));
         }
 
         RegCloseKey(app_key);
@@ -334,7 +350,10 @@ std::wstring query_service_binary_path(
         : L"";
 }
 
-void scan_services(AuditFindingList& findings)
+void scan_services(
+    AuditFindingList& findings,
+    std::vector<CleanupCandidate>& candidates
+)
 {
     SC_HANDLE manager = OpenSCManagerW(
         nullptr,
@@ -445,6 +464,17 @@ void scan_services(AuditFindingList& findings)
                   << "\n";
 
             append_finding(findings, entry.str());
+
+            CleanupCandidate candidate;
+            candidate.kind = CleanupTargetKind::WindowsService;
+            candidate.risk = CleanupRisk::Protected;
+            candidate.display_name = to_utf8(item.lpDisplayName);
+            candidate.exact_target = to_utf8(item.lpServiceName);
+            candidate.evidence =
+                "Service text matched; publisher and product ownership "
+                "require independent verification.";
+            candidate.identity_verified = false;
+            candidates.push_back(std::move(candidate));
         }
 
         if (service) {
@@ -495,20 +525,23 @@ AuditReport SystemAudit::run()
 {
     AuditReport report;
     AuditFindingList findings;
+    std::vector<CleanupCandidate> cleanup_candidates;
 
     // Registry detection
     scan_registry(
         HKEY_LOCAL_MACHINE,
         KEY_WOW64_64KEY,
         "64-bit",
-        findings
+        findings,
+        cleanup_candidates
     );
 
     scan_registry(
         HKEY_LOCAL_MACHINE,
         KEY_WOW64_32KEY,
         "32-bit",
-        findings
+        findings,
+        cleanup_candidates
     );
 
     scan_registry(
@@ -526,12 +559,16 @@ AuditReport SystemAudit::run()
     );
 
     // Windows service detection
-    scan_services(findings);
+    scan_services(findings, cleanup_candidates);
 
     // Running process detection
     scan_processes(findings);
 
     report.found = !findings.empty();
+    report.cleanup_candidates = std::move(cleanup_candidates);
+    const auto preview = CleanupPreviewBuilder::build(
+        report.cleanup_candidates
+    );
 
     std::ostringstream details;
 
@@ -539,7 +576,12 @@ AuditReport SystemAudit::run()
     details << "========================\n\n";
 
     details << "Total matching entries: "
-            << findings.size() << "\n\n";
+            << findings.size() << "\n";
+    details << "Cleanup preview candidates: "
+            << report.cleanup_candidates.size() << "\n";
+    details << "Protected candidates: "
+            << preview.protected_count() << "\n";
+    details << "Executable cleanup actions: 0 (backup/restore not enabled)\n\n";
 
     if (findings.empty()) {
         report.summary = "No matching components detected";
