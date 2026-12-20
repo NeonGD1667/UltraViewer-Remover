@@ -77,6 +77,77 @@ bool run_reg_export(
     return true;
 }
 
+bool copy_product_data_directory(
+    const std::filesystem::path& source,
+    const std::filesystem::path& destination,
+    std::size_t& copied_files,
+    std::string& error)
+{
+    const DWORD root_attributes = GetFileAttributesW(source.c_str());
+    if (root_attributes == INVALID_FILE_ATTRIBUTES ||
+        (root_attributes & FILE_ATTRIBUTE_DIRECTORY) == 0 ||
+        (root_attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
+        error = "A product data folder is not a normal directory; backup was stopped.";
+        return false;
+    }
+
+    std::error_code ec;
+    std::filesystem::create_directories(destination, ec);
+    if (ec) {
+        error = "Could not create a data-backup directory.";
+        return false;
+    }
+
+    std::vector<std::pair<std::filesystem::path, std::filesystem::path>> pending;
+    pending.emplace_back(source, destination);
+    while (!pending.empty()) {
+        auto [current_source, current_destination] = std::move(pending.back());
+        pending.pop_back();
+        std::filesystem::directory_iterator it(current_source, ec), end;
+        if (ec) {
+            error = "Could not enumerate a product data folder for backup.";
+            return false;
+        }
+        for (; it != end; it.increment(ec)) {
+            if (ec) {
+                error = "Could not enumerate a product data folder for backup.";
+                return false;
+            }
+            const auto input = it->path();
+            const auto output = current_destination / input.filename();
+            const DWORD attributes = GetFileAttributesW(input.c_str());
+            if (attributes == INVALID_FILE_ATTRIBUTES) {
+                error = "Could not inspect an item in a product data folder.";
+                return false;
+            }
+            // Do not traverse junctions, symlinks, or other reparse points.
+            if ((attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) continue;
+            if ((attributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+                std::filesystem::create_directory(output, ec);
+                if (ec && ec != std::errc::file_exists) {
+                    error = "Could not create a folder in the data backup.";
+                    return false;
+                }
+                ec.clear();
+                pending.emplace_back(input, output);
+            } else {
+                if (!std::filesystem::is_regular_file(input, ec) || ec) {
+                    ec.clear();
+                    continue;
+                }
+                std::filesystem::copy_file(
+                    input, output, std::filesystem::copy_options::overwrite_existing, ec);
+                if (ec) {
+                    error = "Could not copy a file from a product data folder.";
+                    return false;
+                }
+                ++copied_files;
+            }
+        }
+    }
+    return true;
+}
+
 struct RegistryTarget {
     std::wstring key;
     const wchar_t* view;
@@ -194,10 +265,37 @@ bool create_registry_backup(
                 manifest << "NOT PRESENT / NOT EXPORTED: " << file_index << "\n";
             }
         }
-        manifest << "\nExported key count: " << exported << "\n";
+        std::size_t backed_up_data_files = 0;
+        const std::vector<std::pair<const wchar_t*, const wchar_t*>> data_roots{
+            {L"APPDATA", L"Roaming-AppData"},
+            {L"LOCALAPPDATA", L"Local-AppData"},
+            {L"PROGRAMDATA", L"ProgramData"}
+        };
+        for (const auto& [environment_name, backup_name] : data_roots) {
+            const auto root = get_environment_path(environment_name);
+            if (root.empty()) continue;
+            const auto source = std::filesystem::path(root) / L"UltraViewer";
+            if (!std::filesystem::exists(source, ec)) {
+                ec.clear();
+                continue;
+            }
+            const auto destination =
+                backup_root / L"data" / backup_name / L"UltraViewer";
+            std::string copy_error;
+            if (!copy_product_data_directory(
+                    source, destination, backed_up_data_files, copy_error)) {
+                std::filesystem::remove_all(backup_root, ec);
+                error = copy_error + " Backup was incomplete; cleanup was aborted.";
+                return false;
+            }
+            manifest << "DATA BACKUP: " << to_utf8(source.wstring()) << "\n";
+        }
+
+        manifest << "\nExported Registry key count: " << exported
+                 << "\nBacked-up data file count: " << backed_up_data_files << "\n";
         manifest.close();
 
-        if (exported == 0) {
+        if (exported == 0 && backed_up_data_files == 0) {
             std::filesystem::remove_all(backup_root, ec);
             error = "No Registry keys could be exported. Removal was aborted.";
             return false;
