@@ -4,7 +4,10 @@ A modern Windows utility built with C++26 and Slint.
 
 ## Features
 
-- Read-only system audit (Registry, services and running processes)
+- Read-only system audit (Registry, services, processes and registered install locations)
+- Cleanup preview with protected-by-default candidates
+- Audit history in text, JSONL and CSV formats
+- Windows system diagnostics
 - Windows environment diagnostics (edition, build, architecture, elevation and SCM access)
 - Bounded audit findings using C++26 `std::inplace_vector` when supported by the active standard library
 - Windows Registry inspection
