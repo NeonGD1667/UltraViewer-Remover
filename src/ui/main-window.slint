@@ -20,8 +20,12 @@ export component MainWindow inherits Window {
 
     in-out property <bool> audit-running: false;
     in-out property <bool> audit-has-results: false;
+    in-out property <bool> cleanup-dialog-visible: false;
 
     callback show-cleanup-preview();
+    callback backup-cleanup();
+    callback skip-backup-cleanup();
+    callback cancel-cleanup();
 
     callback start-audit();
 
@@ -294,6 +298,58 @@ export component MainWindow inherits Window {
                                 clicked => {
                                     root.show-cleanup-preview();
                                 }
+                            }
+                        }
+                    }
+                }
+
+                if root.cleanup-dialog-visible : Rectangle {
+                    background: #202b23;
+                    border-width: 1px;
+                    border-color: #72e69a;
+                    border-radius: 12px;
+
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 10px;
+
+                        Text {
+                            text: "BACKUP FIRST";
+                            color: #8ce9aa;
+                            font-size: 17px;
+                            font-weight: 800;
+                        }
+
+                        Text {
+                            text: "Create a backup before removing selected UltraViewer components?";
+                            color: #eff8f0;
+                            font-size: 13px;
+                            wrap: word-wrap;
+                        }
+
+                        Text {
+                            text: "Backup = back up, then continue. No = continue without backup. Cancel = make no changes. Unverified targets remain protected.";
+                            color: #a7b7ab;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+
+                            Button {
+                                text: "Backup";
+                                clicked => { root.backup-cleanup(); }
+                            }
+
+                            Button {
+                                text: "No — continue";
+                                clicked => { root.skip-backup-cleanup(); }
+                            }
+
+                            Button {
+                                text: "Cancel";
+                                clicked => { root.cancel-cleanup(); }
                             }
                         }
                     }
