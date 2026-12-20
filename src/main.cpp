@@ -39,8 +39,12 @@ int main()
             details += report.details;
 
             if (history_saved) {
-                details += "\n\nActivity log saved to:\n";
+                details += "\n\nActivity log: ";
                 details += uvr::core::AuditHistory::file_path();
+                details += "\nJSONL export: ";
+                details += uvr::core::AuditHistory::json_file_path();
+                details += "\nCSV export: ";
+                details += uvr::core::AuditHistory::csv_file_path();
             } else {
                 details += "\n\nActivity log could not be saved: ";
                 details += history_error;
@@ -98,9 +102,18 @@ int main()
         }
 
         for (const auto& candidate : latest_report->cleanup_candidates) {
-            preview += candidate.kind == uvr::core::CleanupTargetKind::RegistryKey
-                ? "[REGISTRY]\n"
-                : "[WINDOWS SERVICE]\n";
+            switch (candidate.kind) {
+            case uvr::core::CleanupTargetKind::RegistryKey:
+            case uvr::core::CleanupTargetKind::RegistryValue:
+                preview += "[REGISTRY]\n";
+                break;
+            case uvr::core::CleanupTargetKind::WindowsService:
+                preview += "[WINDOWS SERVICE]\n";
+                break;
+            case uvr::core::CleanupTargetKind::File:
+                preview += "[FILE SYSTEM]\n";
+                break;
+            }
             preview += "Name: " + candidate.display_name + "\n";
             preview += "Target: " + candidate.exact_target + "\n";
             preview += "Evidence: " + candidate.evidence + "\n";
@@ -109,7 +122,7 @@ int main()
 
         preview +=
             "No changes can be made from this preview.\n"
-            "Registry/service cleanup remains disabled until verified identity, "
+            "All cleanup actions remain disabled until verified identity, "
             "backup, revalidation and restore testing are implemented.";
 
         main_window->set_audit_status(
