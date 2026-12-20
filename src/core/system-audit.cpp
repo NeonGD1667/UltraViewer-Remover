@@ -281,14 +281,18 @@ void scan_registry(
             candidates.push_back(std::move(candidate));
         }
 
-        if (!install_location.empty()) {
+        // Only a matching UltraViewer uninstall entry may contribute a
+        // filesystem candidate. Other installed applications are ignored.
+        if (matched && !install_location.empty()) {
             std::error_code file_error;
             const std::filesystem::path install_path(install_location);
-            if (std::filesystem::exists(install_path, file_error) && !file_error) {
+            const bool exists = std::filesystem::exists(install_path, file_error);
+
+            if (!file_error && exists) {
                 std::ostringstream file_entry;
-                file_entry << "[FILESYSTEM]\\n";
+                file_entry << "[FILESYSTEM]\n";
                 file_entry << "Install location exists: "
-                           << to_utf8(install_location) << "\\n";
+                           << to_utf8(install_location) << "\n";
                 append_finding(findings, file_entry.str());
 
                 CleanupCandidate file_candidate;
@@ -297,10 +301,15 @@ void scan_registry(
                 file_candidate.display_name = to_utf8(display_name);
                 file_candidate.exact_target = to_utf8(install_location);
                 file_candidate.evidence =
-                    "Path came from an uninstall registry entry; "
+                    "Path came from a matching uninstall entry; "
                     "file ownership and contents are not yet verified.";
                 file_candidate.identity_verified = false;
                 candidates.push_back(std::move(file_candidate));
+            } else if (file_error) {
+                append_finding(findings,
+                    "[FILESYSTEM]\n"
+                    "Could not inspect the matching install location: " +
+                    to_utf8(install_location) + "\n");
             }
         }
 
@@ -389,123 +398,130 @@ void scan_services(
     );
 
     if (!manager) {
-        append_finding(findings, 
+        append_finding(findings,
             "[SERVICE]\n"
             "Could not access Service Control Manager."
         );
         return;
     }
 
-    DWORD bytes_needed = 0;
-    DWORD services_returned = 0;
+    // Page through the service list. A single EnumServicesStatusExW call
+    // can return ERROR_MORE_DATA on machines with many installed services.
+    std::vector<BYTE> buffer(64 * 1024);
     DWORD resume_handle = 0;
+    bool scan_complete = false;
 
-    EnumServicesStatusExW(
-        manager,
-        SC_ENUM_PROCESS_INFO,
-        SERVICE_WIN32,
-        SERVICE_STATE_ALL,
-        nullptr,
-        0,
-        &bytes_needed,
-        &services_returned,
-        &resume_handle,
-        nullptr
-    );
+    while (!scan_complete) {
+        DWORD bytes_needed = 0;
+        DWORD services_returned = 0;
+        const DWORD previous_resume = resume_handle;
 
-    if (GetLastError() != ERROR_MORE_DATA ||
-        bytes_needed == 0) {
-        CloseServiceHandle(manager);
-        return;
-    }
-
-    std::vector<BYTE> buffer(bytes_needed);
-
-    if (!EnumServicesStatusExW(
-        manager,
-        SC_ENUM_PROCESS_INFO,
-        SERVICE_WIN32,
-        SERVICE_STATE_ALL,
-        buffer.data(),
-        static_cast<DWORD>(buffer.size()),
-        &bytes_needed,
-        &services_returned,
-        &resume_handle,
-        nullptr
-    )) {
-        CloseServiceHandle(manager);
-        append_finding(findings, 
-            "[SERVICE]\n"
-            "Service enumeration failed."
-        );
-        return;
-    }
-
-    auto* services =
-        reinterpret_cast<ENUM_SERVICE_STATUS_PROCESSW*>(
-            buffer.data()
-        );
-
-    for (DWORD i = 0; i < services_returned; ++i) {
-        const auto& item = services[i];
-
-        SC_HANDLE service = OpenServiceW(
+        const BOOL enumerated = EnumServicesStatusExW(
             manager,
-            item.lpServiceName,
-            SERVICE_QUERY_CONFIG | SERVICE_QUERY_STATUS
+            SC_ENUM_PROCESS_INFO,
+            SERVICE_WIN32,
+            SERVICE_STATE_ALL,
+            buffer.data(),
+            static_cast<DWORD>(buffer.size()),
+            &bytes_needed,
+            &services_returned,
+            &resume_handle,
+            nullptr
         );
 
-        std::wstring binary_path;
+        if (services_returned > 0) {
+            auto* services =
+                reinterpret_cast<ENUM_SERVICE_STATUS_PROCESSW*>(
+                    buffer.data()
+                );
 
-        if (service) {
-            binary_path = query_service_binary_path(service);
+            for (DWORD i = 0; i < services_returned; ++i) {
+                const auto& item = services[i];
+                SC_HANDLE service = OpenServiceW(
+                    manager,
+                    item.lpServiceName,
+                    SERVICE_QUERY_CONFIG | SERVICE_QUERY_STATUS
+                );
+
+                std::wstring binary_path;
+                if (service) {
+                    binary_path = query_service_binary_path(service);
+                }
+
+                const bool matched =
+                    contains_ultraviewer(item.lpServiceName) ||
+                    contains_ultraviewer(item.lpDisplayName) ||
+                    contains_ultraviewer(binary_path);
+
+                if (matched) {
+                    std::ostringstream entry;
+                    entry << "[WINDOWS SERVICE]\n";
+                    entry << "Service name: "
+                          << to_utf8(item.lpServiceName) << "\n";
+                    entry << "Display name: "
+                          << to_utf8(item.lpDisplayName) << "\n";
+                    entry << "Status: "
+                          << to_utf8(service_state_name(
+                              item.ServiceStatusProcess.dwCurrentState
+                          )) << "\n";
+                    entry << "Process ID: "
+                          << item.ServiceStatusProcess.dwProcessId
+                          << "\n";
+                    entry << "Binary path: "
+                          << (binary_path.empty()
+                              ? "Unavailable"
+                              : to_utf8(binary_path))
+                          << "\n";
+                    append_finding(findings, entry.str());
+
+                    CleanupCandidate candidate;
+                    candidate.kind = CleanupTargetKind::WindowsService;
+                    candidate.risk = CleanupRisk::Protected;
+                    candidate.display_name = to_utf8(item.lpDisplayName);
+                    candidate.exact_target = to_utf8(item.lpServiceName);
+                    candidate.evidence =
+                        "Service text matched; publisher and product ownership "
+                        "require independent verification.";
+                    candidate.identity_verified = false;
+                    candidates.push_back(std::move(candidate));
+                }
+
+                if (service) {
+                    CloseServiceHandle(service);
+                }
+            }
         }
 
-        const bool matched =
-            contains_ultraviewer(item.lpServiceName) ||
-            contains_ultraviewer(item.lpDisplayName) ||
-            contains_ultraviewer(binary_path);
-
-        if (matched) {
-            std::ostringstream entry;
-
-            entry << "[WINDOWS SERVICE]\n";
-            entry << "Service name: "
-                  << to_utf8(item.lpServiceName) << "\n";
-            entry << "Display name: "
-                  << to_utf8(item.lpDisplayName) << "\n";
-            entry << "Status: "
-                  << to_utf8(
-                      service_state_name(
-                          item.ServiceStatusProcess.dwCurrentState
-                      )
-                  )
-                  << "\n";
-            entry << "Process ID: "
-                  << item.ServiceStatusProcess.dwProcessId
-                  << "\n";
-            entry << "Binary path: "
-                  << (binary_path.empty()
-                      ? "Unavailable"
-                      : to_utf8(binary_path))
-                  << "\n";
-
-            append_finding(findings, entry.str());
-
-            CleanupCandidate candidate;
-            candidate.kind = CleanupTargetKind::WindowsService;
-            candidate.risk = CleanupRisk::Protected;
-            candidate.display_name = to_utf8(item.lpDisplayName);
-            candidate.exact_target = to_utf8(item.lpServiceName);
-            candidate.evidence =
-                "Service text matched; publisher and product ownership "
-                "require independent verification.";
-            candidate.identity_verified = false;
-            candidates.push_back(std::move(candidate));
+        if (enumerated) {
+            scan_complete = true;
+            continue;
         }
 
-        if (service) {
-            CloseServiceHandle(service);
+        const DWORD error = GetLastError();
+        if (error != ERROR_MORE_DATA) {
+            append_finding(findings,
+                "[SERVICE]\n"
+                "Service enumeration stopped because Windows returned an error."
+            );
+            break;
+        }
+
+        if (services_returned == 0) {
+            if (bytes_needed <= buffer.size() ||
+                bytes_needed > 16u * 1024u * 1024u) {
+                append_finding(findings,
+                    "[SERVICE]\n"
+                    "Service enumeration could not make forward progress."
+                );
+                break;
+            }
+            buffer.resize(bytes_needed);
+        } else if (resume_handle == previous_resume) {
+            append_finding(findings,
+                "[SERVICE]\n"
+                "Service enumeration returned more data without advancing."
+            );
+            break;
         }
     }
 
