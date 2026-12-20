@@ -106,7 +106,8 @@ bool create_registry_backup(
             std::to_wstring(now.wYear) + two_digits(now.wMonth) +
             two_digits(now.wDay) + L"-" + two_digits(now.wHour) +
             two_digits(now.wMinute) + two_digits(now.wSecond) +
-            L"-" + std::to_wstring(GetCurrentProcessId());
+            L"-" + std::to_wstring(GetCurrentProcessId()) +
+            L"-" + std::to_wstring(GetTickCount64());
 
         const auto backup_root =
             std::filesystem::path(local_app_data) /
@@ -182,7 +183,7 @@ bool create_registry_backup(
         for (const auto& target : unique) {
             ++file_index;
             const std::wstring filename =
-                L"registry-" + (file_index < 10 ? L"0" : L"") +
+                std::wstring(L"registry-") + (file_index < 10 ? L"0" : L"") +
                 std::to_wstring(file_index) + L".reg";
             std::wstring export_error;
             if (run_reg_export(
