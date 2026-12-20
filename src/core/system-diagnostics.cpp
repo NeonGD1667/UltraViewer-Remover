@@ -1,4 +1,5 @@
 #include "core/system-diagnostics.hpp"
+#include "core/audit-collection.hpp"
 
 #include <windows.h>
 #include <winsvc.h>
@@ -154,6 +155,10 @@ DiagnosticsReport SystemDiagnostics::run()
     report.details =
         "SYSTEM DIAGNOSTICS\n"
         "==================\n";
+
+    report.details += "C++26 std::inplace_vector: ";
+    report.details += kUsesStdInplaceVector ? "Available" : "Fallback active";
+    report.details += "\n";
 
     report.details += "Windows: ";
     report.details += product_name.empty()
