@@ -3,6 +3,7 @@
 #include "core/audit-history.hpp"
 #include "core/system-diagnostics.hpp"
 
+#include <cstddef>
 #include <exception>
 #include <optional>
 #include <string>
