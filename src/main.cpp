@@ -159,11 +159,10 @@ int main()
         }
 
         preview +=
-            "Choose Backup, No or Cancel in the next prompt. Backup exports "
-            "exact product Registry keys before launching the signed vendor "
-            "uninstaller. No launches it without a backup. Cancel makes no changes.\n"
-            "Unknown leftovers, user data and Windows diagnostic reports are "
-            "not force-deleted.";
+            "Choose Backup, No or Cancel in the next prompt. Backup exports exact "
+            "product Registry keys and copies exact UltraViewer data folders before "
+            "launching the signed vendor uninstaller. No skips backup. Cancel makes "
+            "no changes. After the vendor wizard closes, use Force Cleanup Leftovers.";
 
         main_window->set_audit_status(
             slint::SharedString("Cleanup preview — no changes made")
@@ -223,11 +222,9 @@ int main()
                     slint::SharedString("Backup saved — uninstaller launched")
                 );
                 main_window->set_audit_details(slint::SharedString(
-                    "Registry backup saved to:\n" + backup_directory +
+                    "Registry and product-data backup saved to:\n" + backup_directory +
                     "\n\nThe verified, signed UltraViewer uninstaller was launched. "
-                    "Complete or cancel its wizard. Run Deep Scan again afterwards "
-                    "to inspect remaining traces. User data and uncertain system "
-                    "entries are not force-deleted."
+                    "After its wizard fully closes, use Force Cleanup Leftovers."
                 ));
             } else {
                 std::string log_error;
@@ -280,9 +277,8 @@ int main()
                 main_window->set_audit_details(slint::SharedString(
                     "You chose to continue without a Registry backup. "
                     "The verified, signed UltraViewer uninstaller was launched. "
-                    "Complete or cancel its wizard. Run Deep Scan again afterwards "
-                    "to inspect remaining traces. Unknown Registry entries, "
-                    "user data and system traces are not force-deleted."
+                    "Complete or cancel its wizard. After it fully closes, use "
+                    "Force Cleanup Leftovers to remove exact allow-listed remnants."
                 ));
             } else {
                 std::string log_error;
