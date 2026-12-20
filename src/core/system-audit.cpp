@@ -10,6 +10,8 @@
 #include <algorithm>
 #include <cstddef>
 #include <cwctype>
+#include <filesystem>
+#include <system_error>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -275,6 +277,29 @@ void scan_registry(
                 "ownership has not yet been independently verified.";
             candidate.identity_verified = false;
             candidates.push_back(std::move(candidate));
+        }
+
+        if (!install_location.empty()) {
+            std::error_code file_error;
+            const std::filesystem::path install_path(install_location);
+            if (std::filesystem::exists(install_path, file_error) && !file_error) {
+                std::ostringstream file_entry;
+                file_entry << "[FILESYSTEM]\\n";
+                file_entry << "Install location exists: "
+                           << to_utf8(install_location) << "\\n";
+                append_finding(findings, file_entry.str());
+
+                CleanupCandidate file_candidate;
+                file_candidate.kind = CleanupTargetKind::File;
+                file_candidate.risk = CleanupRisk::Protected;
+                file_candidate.display_name = to_utf8(display_name);
+                file_candidate.exact_target = to_utf8(install_location);
+                file_candidate.evidence =
+                    "Path came from an uninstall registry entry; "
+                    "file ownership and contents are not yet verified.";
+                file_candidate.identity_verified = false;
+                candidates.push_back(std::move(file_candidate));
+            }
         }
 
         RegCloseKey(app_key);
