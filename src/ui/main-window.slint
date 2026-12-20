@@ -14,12 +14,17 @@ export component MainWindow inherits Window {
     in-out property <bool> audit-running: false;
     in-out property <bool> audit-has-results: false;
     in-out property <bool> cleanup-dialog-visible: false;
+    in-out property <bool> force-cleanup-dialog-visible: false;
+    in-out property <bool> force-cleanup-available: false;
 
     callback show-cleanup-preview();
     callback backup-cleanup();
     callback skip-backup-cleanup();
     callback cancel-cleanup();
     callback start-audit();
+    callback request-force-cleanup();
+    callback confirm-force-cleanup();
+    callback cancel-force-cleanup();
 
     HorizontalLayout {
         spacing: 0px;
@@ -302,7 +307,7 @@ export component MainWindow inherits Window {
                     spacing: 14px;
                     Rectangle {
                         horizontal-stretch: 1;
-                        height: 205px;
+                        height: 235px;
                         border-radius: 14px;
                         background: #131e17;
                         border-width: 1px;
@@ -382,6 +387,11 @@ export component MainWindow inherits Window {
                                 enabled: root.audit-has-results && !root.audit-running;
                                 clicked => { root.show-cleanup-preview(); }
                             }
+                            Button {
+                                text: "Force Cleanup Leftovers";
+                                enabled: root.force-cleanup-available && !root.audit-running;
+                                clicked => { root.request-force-cleanup(); }
+                            }
                         }
                     }
                 }
@@ -412,7 +422,7 @@ export component MainWindow inherits Window {
                             wrap: word-wrap;
                         }
                         Text {
-                            text: "Backup = export exact product Registry keys, then launch the verified uninstaller. No = launch it without a backup. Cancel = make no changes." ;
+                            text: "Backup = save exact product Registry keys and UltraViewer data folders, then launch the verified uninstaller. No = skip backup. Cancel = make no changes." ;
                             color: #9dafa3;
                             font-size: 10px;
                             wrap: word-wrap;
@@ -422,6 +432,40 @@ export component MainWindow inherits Window {
                             Button { text: "Backup"; clicked => { root.backup-cleanup(); } }
                             Button { text: "No — remove without backup"; clicked => { root.skip-backup-cleanup(); } }
                             Button { text: "Cancel"; clicked => { root.cancel-cleanup(); } }
+                        }
+                    }
+                }
+
+                if root.force-cleanup-dialog-visible : Rectangle {
+                    background: #30231b;
+                    border-width: 1px;
+                    border-color: #bd8950;
+                    border-radius: 14px;
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 10px;
+                        Text {
+                            text: "FORCE CLEANUP — FINAL CONFIRMATION";
+                            color: #f1c58d;
+                            font-size: 15px;
+                            font-weight: 800;
+                        }
+                        Text {
+                            text: "Only continue after the UltraViewer uninstaller has fully finished. This permanently removes exact UltraViewer folders from the current account's AppData, ProgramData and the standard Program Files locations, plus exact product Registry keys. A backup is not created at this stage.";
+                            color: #f1e6d8;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
+                        Text {
+                            text: "Windows services, startup commands, Windows Error Reporting, unknown paths and other Windows user profiles are kept because their ownership cannot be proven safely.";
+                            color: #d4bda4;
+                            font-size: 10px;
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Button { text: "Confirm Force Cleanup"; clicked => { root.confirm-force-cleanup(); } }
+                            Button { text: "Cancel"; clicked => { root.cancel-force-cleanup(); } }
                         }
                     }
                 }
