@@ -15,6 +15,8 @@ public:
 
     [[nodiscard]]
     static std::string file_path();
+    [[nodiscard]] static std::string json_file_path();
+    [[nodiscard]] static std::string csv_file_path();
 };
 
 } // namespace uvr::core
