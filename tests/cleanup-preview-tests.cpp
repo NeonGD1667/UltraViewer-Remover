@@ -1,6 +1,5 @@
 #include "core/cleanup-preview.hpp"
 
-#include <cassert>
 #include <vector>
 
 int main()
@@ -10,8 +9,7 @@ int main()
     CleanupCandidate unverified;
     unverified.kind = CleanupTargetKind::RegistryKey;
     unverified.display_name = "Possible UltraViewer entry";
-    unverified.exact_target =
-        "HKEY_CURRENT_USER\\Software\\Example";
+    unverified.exact_target = "HKEY_CURRENT_USER\\Software\\Example";
     unverified.identity_verified = false;
     unverified.selected = true;
 
@@ -28,12 +26,14 @@ int main()
         verified_but_review_required
     });
 
-    assert(preview.candidates.size() == 2);
-    assert(preview.protected_count() == 1);
-    assert(preview.selected_count() == 0);
-    assert(!preview.candidates[0].selected);
-    assert(preview.candidates[0].risk == CleanupRisk::Protected);
-    assert(!preview.can_execute());
+    // Return codes are used instead of assert(): Release builds define
+    // NDEBUG, which would otherwise compile every assertion away.
+    if (preview.candidates.size() != 2) return 1;
+    if (preview.protected_count() != 1) return 2;
+    if (preview.selected_count() != 0) return 3;
+    if (preview.candidates[0].selected) return 4;
+    if (preview.candidates[0].risk != CleanupRisk::Protected) return 5;
+    if (preview.can_execute()) return 6;
 
     return 0;
 }
