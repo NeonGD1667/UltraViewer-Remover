@@ -1,6 +1,7 @@
 #include "main-window.h"
 #include "core/system-audit.hpp"
 #include "core/audit-history.hpp"
+#include "core/system-diagnostics.hpp"
 
 #include <exception>
 #include <string>
@@ -27,7 +28,11 @@ int main()
             const bool history_saved =
                 uvr::core::AuditHistory::append(report, history_error);
 
-            std::string details = report.details;
+            const auto diagnostics = uvr::core::SystemDiagnostics::run();
+
+            std::string details = diagnostics.details;
+            details += "\n\n";
+            details += report.details;
 
             if (history_saved) {
                 details += "\n\nActivity log saved to:\n";
