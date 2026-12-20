@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
+    <Bundle
+        Name="UltraViewer Remover Setup"
+        Manufacturer="NeonGD1667"
+        Version="0.1.0"
+        UpgradeCode="$(var.BundleUpgradeCode)">
+        <BootstrapperApplication>
+            <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense" />
+        </BootstrapperApplication>
+        <Chain>
+            <MsiPackage SourceFile="$(var.MsiPath)" Vital="yes" />
+        </Chain>
+    </Bundle>
+</Wix>
