@@ -50,6 +50,25 @@ bool has_running_ultraviewer_process()
     return found;
 }
 
+bool has_remaining_vendor_uninstaller()
+{
+    const wchar_t* roots[] = {L"ProgramW6432", L"ProgramFiles", L"ProgramFiles(x86)"};
+    for (const auto* variable : roots) {
+        const DWORD needed = GetEnvironmentVariableW(variable, nullptr, 0);
+        if (needed == 0 || needed > 32768) continue;
+        std::wstring root(needed, L'\\0');
+        const DWORD written = GetEnvironmentVariableW(variable, root.data(), needed);
+        if (written == 0 || written >= needed) continue;
+        root.resize(written);
+        const auto install = std::filesystem::path(root) / L"UltraViewer";
+        if (GetFileAttributesW((install / L"unins000.exe").c_str()) != INVALID_FILE_ATTRIBUTES ||
+            GetFileAttributesW((install / L"UltraViewer.exe").c_str()) != INVALID_FILE_ATTRIBUTES) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool has_reparse_attribute(const std::filesystem::path& path)
 {
     const DWORD attributes = GetFileAttributesW(path.c_str());
@@ -188,6 +207,10 @@ bool force_cleanup_verified_traces(std::string& details, std::string& error)
         error.clear();
         if (has_running_ultraviewer_process()) {
             error = "UltraViewer or its uninstaller is still running, or the process list could not be read. Close the vendor wizard and retry.";
+            return false;
+        }
+        if (has_remaining_vendor_uninstaller()) {
+            error = "UltraViewer installation files are still present in a standard install folder. Finish the vendor uninstall successfully before force cleanup.";
             return false;
         }
 
