@@ -37,6 +37,19 @@ jobs:
       - name: Setup CMake
         uses: lukka/get-cmake@latest
 
+      - name: Verify Visual Studio 2026 generator support
+        shell: pwsh
+        run: |
+          $version = (cmake --version | Select-Object -First 1)
+          Write-Host "Using $version"
+          if ($version -notmatch 'cmake version 4\.[2-9]|cmake version [5-9]\.') {
+            throw "CMake 4.2 or newer is required for the Visual Studio 18 2026 generator."
+          }
+          $generators = cmake --help
+          if (($generators -join "`n") -notmatch 'Visual Studio 18 2026') {
+            throw "Installed CMake does not advertise Visual Studio 18 2026."
+          }
+
       - name: Configure
         shell: pwsh
         run: |
