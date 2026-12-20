@@ -23,7 +23,7 @@ int main()
         );
         main_window->set_audit_details(
             slint::SharedString(
-                "Checking Registry, Services and running processes..."
+                "Deep scanning Registry, services, startup entries, user data, known install files and Windows error reports..."
             )
         );
 
@@ -98,7 +98,7 @@ int main()
         }
 
         std::string preview =
-            "CLEANUP PREVIEW — REVIEW ONLY\n"
+            "DEEP SCAN CLEANUP PREVIEW — REVIEW ONLY\n"
             "==============================\n\n";
 
         if (latest_report->cleanup_candidates.empty()) {
