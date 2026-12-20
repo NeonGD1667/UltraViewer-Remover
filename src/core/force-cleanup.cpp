@@ -456,7 +456,7 @@ bool delete_registry_key_if_path_correlates(
     }
 
     HKEY writable = nullptr;
-    const LONG writable_open = RegOpenKeyExW(root, path, 0, KEY_WRITE | view, &writable);
+    const LONG writable_open = RegOpenKeyExW(root, path, 0, KEY_ALL_ACCESS | view, &writable);
     if (writable_open != ERROR_SUCCESS) {
         details += "RETAINED: ";
         details += label;
