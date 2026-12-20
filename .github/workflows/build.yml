@@ -84,14 +84,14 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force artifacts | Out-Null
           $buildDir = (Resolve-Path "staging/UltraViewer-Remover-windows-x86").Path
-          wix build -arch x86 -d "BuildDir=$buildDir" -d Platform=x86 -d ProgramFilesFolder=ProgramFilesFolder -d UpgradeCode=8A0C3B64-0A70-4D6C-9A17-9C23D5A1C101 -o artifacts/UltraViewerRemover-x86.msi packaging/Product.wxs
+          wix build -arch x86 -d "BuildDir=$buildDir" -d UpgradeCode=8A0C3B64-0A70-4D6C-9A17-9C23D5A1C101 -o artifacts/UltraViewerRemover-x86.msi packaging/Product.wxs
           wix build -ext WixToolset.Bal.wixext -arch x86 -d MsiPath="$((Resolve-Path 'artifacts/UltraViewerRemover-x86.msi').Path)" -d BundleUpgradeCode=8A0C3B64-0A70-4D6C-9A17-9C23D5A1C102 -o artifacts/UltraViewerRemover-Setup-x86.exe packaging/Bundle.wxs
 
       - name: Build x64 MSI and EXE bootstrapper
         shell: pwsh
         run: |
           $buildDir = (Resolve-Path "staging/UltraViewer-Remover-windows-x64").Path
-          wix build -arch x64 -d "BuildDir=$buildDir" -d Platform=x64 -d ProgramFilesFolder=ProgramFiles64Folder -d UpgradeCode=8A0C3B64-0A70-4D6C-9A17-9C23D5A1C201 -o artifacts/UltraViewerRemover-x64.msi packaging/Product.wxs
+          wix build -arch x64 -d "BuildDir=$buildDir" -d UpgradeCode=8A0C3B64-0A70-4D6C-9A17-9C23D5A1C201 -o artifacts/UltraViewerRemover-x64.msi packaging/Product.wxs
           wix build -ext WixToolset.Bal.wixext -arch x64 -d MsiPath="$((Resolve-Path 'artifacts/UltraViewerRemover-x64.msi').Path)" -d BundleUpgradeCode=8A0C3B64-0A70-4D6C-9A17-9C23D5A1C202 -o artifacts/UltraViewerRemover-Setup-x64.exe packaging/Bundle.wxs
 
       - name: Upload installers
