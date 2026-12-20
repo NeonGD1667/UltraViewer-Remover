@@ -33,6 +33,7 @@ add_executable(UltraViewerRemover
     src/core/audit-collection.cpp
     src/core/system-diagnostics.cpp
     src/core/cleanup-preview.cpp
+    src/core/uninstaller.cpp
 )
 
 slint_target_sources(
@@ -62,6 +63,9 @@ if(WIN32)
     target_link_libraries(UltraViewerRemover
         PRIVATE
             advapi32
+            shell32
+            wintrust
+            version
     )
 
     add_custom_command(
