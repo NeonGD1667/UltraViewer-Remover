@@ -4,7 +4,7 @@ A modern Windows utility built with C++26 and Slint.
 
 ## Features
 
-- Read-only system audit (Registry, services, processes and registered install locations)
+- Read-only Deep Scan (product Registry keys, services, startup entries, user data, known install files, WER traces and processes)
 - Cleanup preview with protected-by-default candidates
 - Audit history in text, JSONL and CSV formats
 - Windows system diagnostics
@@ -12,6 +12,9 @@ A modern Windows utility built with C++26 and Slint.
 - Bounded audit findings using C++26 `std::inplace_vector` when supported by the active standard library
 - Windows Registry inspection
 - Windows service inspection
+- Startup Run/RunOnce and current-user Startup-folder inspection
+- Product-named AppData/ProgramData folder and known install-file inspection
+- Windows Error Reporting folder-name inspection (metadata only)
 - Running process inspection
 - Persistent audit history in the user's Local AppData folder
 - Modern desktop UI
@@ -66,6 +69,10 @@ src/core/           Core implementations
 src/ui/             Slint UI
 src/main.cpp        Application entry point
 ```
+
+## Deep Scan
+
+See [docs/DEEP-SCAN.md](docs/DEEP-SCAN.md) for exact scan locations, result semantics and limitations.
 
 ## Safety
 
