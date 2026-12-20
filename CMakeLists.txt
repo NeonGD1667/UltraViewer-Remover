@@ -102,4 +102,19 @@ if(BUILD_TESTING)
         NAME cleanup-preview-safety
         COMMAND UVR-CleanupPreview-Tests
     )
+
+    add_executable(UVR-AuditCollection-Tests
+        tests/audit-collection-tests.cpp
+        src/core/audit-collection.cpp
+    )
+
+    target_include_directories(UVR-AuditCollection-Tests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+
+    add_test(
+        NAME audit-collection-capacity
+        COMMAND UVR-AuditCollection-Tests
+    )
 endif()
