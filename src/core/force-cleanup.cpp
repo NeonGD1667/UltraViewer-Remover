@@ -296,7 +296,7 @@ bool remove_verified_ultraviewer_service(
         details += "RETAINED: UltraViewService (ImagePath could not be expanded).\n";
         CloseServiceHandle(service);
         CloseServiceHandle(manager);
-        return true;
+        return false;
     }
     expanded.resize(expanded_written - 1);
 
@@ -536,7 +536,7 @@ bool force_cleanup_verified_traces(
                 remove_exact_product_directory(environment_path(variable), label, details);
             }
         } else {
-            details += "RETAINED: Program Files installation folders because UltraViewService still exists or could not be verified.\\n";
+            details += "RETAINED: Program Files installation folders because UltraViewService still exists or could not be verified.\n";
         }
 
         if (service_is_gone) delete_registry_key_if_path_correlates(
