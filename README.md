@@ -27,33 +27,33 @@ A modern Windows utility built with C++26 and Slint.
 - C++26
 - Slint UI
 - CMake
-- Ninja
 - Windows API
 
 ## Requirements
 
 - Windows 10 or newer
-- CMake 3.25+
-- Ninja
+- CMake 4.2+
+- Visual Studio 2026 with the C++ workload
 - A C++26-capable compiler
 - Git
 
 ## Build
 
-The project supports Windows x86 (32-bit) and x64 (64-bit). Use a Visual Studio 2022 generator with the matching architecture.
+The project uses the **Visual Studio 18 2026** CMake generator for both x86 and x64. CMake 4.2 or newer is required because Visual Studio 2026 generator support was added in CMake 4.2.
 
 ```powershell
 # x64
-cmake -S . -B build-x64 -G "Visual Studio 17 2022" -A x64
-cmake --build build-x64 --config Release
+cmake --preset windows-x64
+cmake --build --preset release-x64 --parallel
+ctest --preset test-x64
 
 # x86
-cmake -S . -B build-x86 -G "Visual Studio 17 2022" -A Win32
-cmake --build build-x86 --config Release
+cmake --preset windows-x86
+cmake --build --preset release-x86 --parallel
+ctest --preset test-x86
 ```
 
-GitHub Actions builds and tests both architectures independently, then packages four installer outputs: `UltraViewerRemover-x86.msi`, `UltraViewerRemover-Setup-x86.exe`, `UltraViewerRemover-x64.msi`, and `UltraViewerRemover-Setup-x64.exe`.
-
+GitHub Actions uses the same presets as local builds, preventing the CI generator and the developer presets from drifting apart. It then packages four installer outputs: `UltraViewerRemover-x86.msi`, `UltraViewerRemover-Setup-x86.exe`, `UltraViewerRemover-x64.msi`, and `UltraViewerRemover-Setup-x64.exe`.
 ## Activity History
 
 Each completed audit is appended to:
