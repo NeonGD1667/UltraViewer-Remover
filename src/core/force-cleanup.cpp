@@ -45,6 +45,18 @@ bool contains_case_insensitive(const std::wstring& value, const std::wstring& ne
     return lowercase(value).find(lowercase(needle)) != std::wstring::npos;
 }
 
+bool is_process_elevated()
+{
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return false;
+    TOKEN_ELEVATION elevation{};
+    DWORD returned = 0;
+    const BOOL queried = GetTokenInformation(
+        token, TokenElevation, &elevation, sizeof(elevation), &returned);
+    CloseHandle(token);
+    return queried && elevation.TokenIsElevated != 0;
+}
+
 bool has_running_ultraviewer_process()
 {
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -502,6 +514,10 @@ bool force_cleanup_verified_traces(
         }
         expected_install.resize(static_cast<std::size_t>(required - 1));
 
+        if (!is_process_elevated()) {
+            error = "Force Cleanup requires UltraViewer Remover to be started with administrator privileges under the same Windows account. No cleanup was performed.";
+            return false;
+        }
         if (has_running_ultraviewer_process()) {
             error = "UltraViewer, its service, or its uninstaller is still running, or the process list could not be read. Close the vendor wizard and retry.";
             return false;
