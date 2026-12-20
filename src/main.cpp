@@ -157,9 +157,11 @@ int main()
         }
 
         preview +=
-            "No changes can be made from this preview.\n"
-            "All cleanup actions remain disabled until verified identity, "
-            "backup, revalidation and restore testing are implemented.";
+            "Choose Backup, No or Cancel in the next prompt. Backup exports "
+            "exact product Registry keys before launching the signed vendor "
+            "uninstaller. No launches it without a backup. Cancel makes no changes.\n"
+            "Unknown leftovers, user data and Windows diagnostic reports are "
+            "not force-deleted.";
 
         main_window->set_audit_status(
             slint::SharedString("Cleanup preview — no changes made")
@@ -170,6 +172,9 @@ int main()
 
     main_window->on_backup_cleanup(
         [main_window, &latest_report, &resolve_install_directory]() {
+            // Re-run the audit immediately before backup/removal so the install
+            // path is not trusted solely from an earlier scan.
+            latest_report = uvr::core::SystemAudit::run();
             std::string error;
             const auto install_directory = resolve_install_directory(error);
             if (!install_directory.has_value()) {
@@ -221,6 +226,8 @@ int main()
 
     main_window->on_skip_backup_cleanup(
         [main_window, &latest_report, &resolve_install_directory]() {
+            // Revalidate the installation immediately before starting removal.
+            latest_report = uvr::core::SystemAudit::run();
             std::string error;
             const auto install_directory = resolve_install_directory(error);
             if (!install_directory.has_value()) {
