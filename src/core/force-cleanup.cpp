@@ -57,6 +57,43 @@ bool has_reparse_attribute(const std::filesystem::path& path)
            (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
 }
 
+bool remove_tree_without_following_reparse_points(
+    const std::filesystem::path& root,
+    std::error_code& error)
+{
+    std::vector<std::filesystem::path> entries;
+    std::filesystem::recursive_directory_iterator it(
+        root, std::filesystem::directory_options::none, error), end;
+    if (error) return false;
+
+    for (; it != end; it.increment(error)) {
+        if (error) return false;
+        const auto current = it->path();
+        const DWORD attributes = GetFileAttributesW(current.c_str());
+        if (attributes == INVALID_FILE_ATTRIBUTES) {
+            error = std::error_code(static_cast<int>(GetLastError()),
+                                    std::system_category());
+            return false;
+        }
+        if ((attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
+            it.disable_recursion_pending();
+        }
+        entries.push_back(current);
+    }
+    if (error) return false;
+
+    std::sort(entries.begin(), entries.end(),
+        [](const auto& left, const auto& right) {
+            return left.native().size() > right.native().size();
+        });
+    for (const auto& entry : entries) {
+        std::filesystem::remove(entry, error);
+        if (error) return false;
+    }
+    std::filesystem::remove(root, error);
+    return !error;
+}
+
 bool remove_exact_product_directory(const std::wstring& base,
                                     const wchar_t* label,
                                     std::string& details,
@@ -92,8 +129,7 @@ bool remove_exact_product_directory(const std::wstring& base,
         return true;
     }
 
-    std::filesystem::remove_all(canonical_target, ec);
-    if (ec) {
+    if (!remove_tree_without_following_reparse_points(canonical_target, ec)) {
         error = "Could not completely remove ";
         error += label;
         error += ": ";
