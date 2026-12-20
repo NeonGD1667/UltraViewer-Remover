@@ -382,7 +382,7 @@ int main()
                     slint::SharedString("Force cleanup incomplete")
                 );
                 main_window->set_audit_details(
-                    slint::SharedString(error + "\\n" + details)
+                    slint::SharedString(error + "\n" + details)
                 );
                 return;
             }
@@ -396,12 +396,12 @@ int main()
             main_window->set_force_cleanup_available(false);
             try {
                 latest_report = uvr::core::SystemAudit::run();
-                details += "\\n\\nPost-cleanup audit:\\n";
+                details += "\n\nPost-cleanup audit:\n";
                 details += latest_report->summary;
-                details += "\\n";
+                details += "\n";
                 details += latest_report->details;
             } catch (...) {
-                details += "\\n\\nPost-cleanup audit could not be completed.";
+                details += "\n\nPost-cleanup audit could not be completed.";
             }
             main_window->set_audit_status(
                 slint::SharedString("Force cleanup finished — review retained items")
