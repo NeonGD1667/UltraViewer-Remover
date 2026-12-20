@@ -98,7 +98,7 @@ int main()
             "==============================\n\n";
 
         if (latest_report->cleanup_candidates.empty()) {
-            preview += "No Registry or service candidates were detected.\n";
+            preview += "No cleanup candidates were detected.\n";
         }
 
         for (const auto& candidate : latest_report->cleanup_candidates) {
