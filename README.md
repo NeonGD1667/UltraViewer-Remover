@@ -5,7 +5,8 @@ A modern Windows utility built with C++26 and Slint.
 ## Features
 
 - Read-only Deep Scan (product Registry keys, services, startup entries, user data, known install files, WER traces and processes)
-- Cleanup preview with protected-by-default candidates
+- Three-option cleanup flow: Registry Backup + verified vendor uninstall, uninstall without backup, or Cancel
+- Cleanup preview with protected-by-default residual candidates
 - Audit history in text, JSONL and CSV formats
 - Windows system diagnostics
 - Windows environment diagnostics (edition, build, architecture, elevation and SCM access)
@@ -73,6 +74,12 @@ src/main.cpp        Application entry point
 ## Deep Scan
 
 See [docs/DEEP-SCAN.md](docs/DEEP-SCAN.md) for exact scan locations, result semantics and limitations.
+
+## Removal flow
+
+The **Backup** option exports exact UltraViewer-related Registry keys to `%LOCALAPPDATA%\\UltraViewerRemover\\Backups` before launching the verified vendor uninstaller. If the backup cannot export at least one matching key, removal is aborted. **No** launches the same verified, signed vendor uninstaller without creating a backup. **Cancel** makes no changes. After the vendor wizard completes, run Deep Scan again to review remaining traces.
+
+The tool does not force-delete user data, Windows Error Reporting data, ambiguous Registry entries, or system components based only on a matching name. The vendor uninstaller performs the main application removal.
 
 ## Safety
 
