@@ -452,6 +452,10 @@ void scan_services(
             &resume_handle,
             nullptr
         );
+        // Capture immediately: OpenServiceW and QueryServiceConfigW below
+        // may overwrite the thread's last-error value.
+        const DWORD enumeration_error =
+            enumerated ? ERROR_SUCCESS : GetLastError();
 
         if (services_returned > 0) {
             auto* services =
@@ -521,8 +525,7 @@ void scan_services(
             continue;
         }
 
-        const DWORD error = GetLastError();
-        if (error != ERROR_MORE_DATA) {
+        if (enumeration_error != ERROR_MORE_DATA) {
             append_finding(findings,
                 "[SERVICE]\n"
                 "Service enumeration stopped because Windows returned an error."
