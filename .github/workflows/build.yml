@@ -3,7 +3,7 @@ name: Build UltraViewer Remover
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'feat/**']
+    branches: [main]
   pull_request:
     branches: [main]
 
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: uvr-build-${{ github.ref }}
+  group: uvr-build-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
