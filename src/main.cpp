@@ -3,6 +3,7 @@
 #include "core/audit-history.hpp"
 #include "core/system-diagnostics.hpp"
 #include "core/uninstaller.hpp"
+#include "core/cleanup-backup.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -15,6 +16,37 @@ int main()
 {
     auto main_window = MainWindow::create();
     std::optional<uvr::core::AuditReport> latest_report;
+
+    auto resolve_install_directory = [&latest_report](std::string& error)
+        -> std::optional<std::string> {
+        if (!latest_report.has_value()) {
+            error = "Run a Deep Scan before starting removal.";
+            return std::nullopt;
+        }
+
+        std::vector<std::string> directories;
+        for (const auto& candidate : latest_report->cleanup_candidates) {
+            if (candidate.kind != uvr::core::CleanupTargetKind::File ||
+                candidate.exact_target.empty() ||
+                candidate.evidence.rfind(
+                    "Path came from a matching uninstall entry", 0) != 0) {
+                continue;
+            }
+            if (std::find(directories.begin(), directories.end(),
+                          candidate.exact_target) == directories.end()) {
+                directories.push_back(candidate.exact_target);
+            }
+        }
+
+        if (directories.size() != 1) {
+            error = directories.empty()
+                ? "No registered UltraViewer installation directory was found."
+                : "Multiple installation directories were found. Removal is blocked "
+                  "to avoid choosing the wrong installation.";
+            return std::nullopt;
+        }
+        return directories.front();
+    };
 
     main_window->on_start_audit([main_window, &latest_report]() {
         main_window->set_audit_running(true);
@@ -136,98 +168,93 @@ int main()
         main_window->set_cleanup_dialog_visible(true);
     });
 
-    main_window->on_backup_cleanup([main_window, &latest_report]() {
-        main_window->set_cleanup_dialog_visible(false);
+    main_window->on_backup_cleanup(
+        [main_window, &latest_report, &resolve_install_directory]() {
+            std::string error;
+            const auto install_directory = resolve_install_directory(error);
+            if (!install_directory.has_value()) {
+                main_window->set_audit_status(
+                    slint::SharedString("Removal blocked")
+                );
+                main_window->set_audit_details(
+                    slint::SharedString(error + "\nNo changes were made.")
+                );
+                return;
+            }
 
-        std::size_t eligible = 0;
-        if (latest_report.has_value()) {
-            for (const auto& candidate : latest_report->cleanup_candidates) {
-                if (candidate.identity_verified &&
-                    candidate.risk != uvr::core::CleanupRisk::Protected) {
-                    ++eligible;
-                }
+            std::string backup_directory;
+            if (!uvr::core::create_registry_backup(
+                    latest_report->cleanup_candidates,
+                    backup_directory, error)) {
+                main_window->set_audit_status(
+                    slint::SharedString("Backup failed — removal aborted")
+                );
+                main_window->set_audit_details(
+                    slint::SharedString(error + "\nNothing was removed.")
+                );
+                return;
+            }
+
+            if (uvr::core::launch_verified_uninstaller(
+                    *install_directory, error)) {
+                main_window->set_audit_status(
+                    slint::SharedString("Backup saved — uninstaller launched")
+                );
+                main_window->set_audit_details(slint::SharedString(
+                    "Registry backup saved to:\n" + backup_directory +
+                    "\n\nThe verified, signed UltraViewer uninstaller was launched. "
+                    "Complete or cancel its wizard. Run Deep Scan again afterwards "
+                    "to inspect remaining traces. User data and uncertain system "
+                    "entries are not force-deleted."
+                ));
+            } else {
+                main_window->set_audit_status(
+                    slint::SharedString("Uninstaller launch blocked")
+                );
+                main_window->set_audit_details(slint::SharedString(
+                    error + "\nRegistry backup was retained at:\n" +
+                    backup_directory + "\nNo removal was started."
+                ));
             }
         }
+    );
 
-        // The current scanner intentionally marks every candidate unverified.
-        // Never create a partial backup or proceed to deletion for such targets.
-        const std::string message =
-            eligible == 0
-                ? "BACKUP FIRST — ABORTED\n\n"
-                  "No target has independently verified UltraViewer ownership. "
-                  "No backup was created and nothing was removed. "
-                  "Targets remain protected until verification and restore "
-                  "support are implemented."
-                : "Backup operation is not available for this build. "
-                  "No changes were made.";
-
-        main_window->set_audit_status(
-            slint::SharedString("Backup unavailable — targets protected")
-        );
-        main_window->set_audit_details(slint::SharedString(message));
-    });
-
-    main_window->on_skip_backup_cleanup([main_window, &latest_report]() {
-        main_window->set_cleanup_dialog_visible(false);
-
-        if (!latest_report.has_value()) {
-            main_window->set_audit_status(
-                slint::SharedString("Run an audit first")
-            );
-            return;
-        }
-
-        // The executor accepts only the audited install directory and
-        // independently validates its canonical path, signature and metadata.
-        std::vector<std::string> install_directories;
-        for (const auto& candidate : latest_report->cleanup_candidates) {
-            if (candidate.kind != uvr::core::CleanupTargetKind::File ||
-                candidate.exact_target.empty()) {
-                continue;
+    main_window->on_skip_backup_cleanup(
+        [main_window, &latest_report, &resolve_install_directory]() {
+            std::string error;
+            const auto install_directory = resolve_install_directory(error);
+            if (!install_directory.has_value()) {
+                main_window->set_audit_status(
+                    slint::SharedString("Removal blocked")
+                );
+                main_window->set_audit_details(
+                    slint::SharedString(error + "\nNo changes were made.")
+                );
+                return;
             }
-            if (std::find(install_directories.begin(),
-                          install_directories.end(),
-                          candidate.exact_target) == install_directories.end()) {
-                install_directories.push_back(candidate.exact_target);
+
+            if (uvr::core::launch_verified_uninstaller(
+                    *install_directory, error)) {
+                main_window->set_audit_status(
+                    slint::SharedString("UltraViewer uninstaller launched")
+                );
+                main_window->set_audit_details(slint::SharedString(
+                    "You chose to continue without a Registry backup. "
+                    "The verified, signed UltraViewer uninstaller was launched. "
+                    "Complete or cancel its wizard. Run Deep Scan again afterwards "
+                    "to inspect remaining traces. Unknown Registry entries, "
+                    "user data and system traces are not force-deleted."
+                ));
+            } else {
+                main_window->set_audit_status(
+                    slint::SharedString("Removal blocked — verification failed")
+                );
+                main_window->set_audit_details(
+                    slint::SharedString(error + "\nNo changes were made.")
+                );
             }
         }
-
-        if (install_directories.size() != 1) {
-            main_window->set_audit_status(
-                slint::SharedString("Removal not started — ambiguous install path")
-            );
-            main_window->set_audit_details(slint::SharedString(
-                install_directories.empty()
-                    ? "No registered UltraViewer installation directory was found. "
-                      "No files, Registry keys or services were changed."
-                    : "More than one distinct UltraViewer installation directory "
-                      "was found. Review each installation separately. Nothing "
-                      "was changed."
-            ));
-            return;
-        }
-
-        std::string error;
-        if (uvr::core::launch_verified_uninstaller(
-                install_directories.front(), error)) {
-            main_window->set_audit_status(
-                slint::SharedString("UltraViewer uninstaller launched")
-            );
-            main_window->set_audit_details(slint::SharedString(
-                "The signed UltraViewer uninstaller was launched with Windows "
-                "elevation. Complete or cancel its own wizard. Run another audit "
-                "afterwards to verify the result. This tool does not force-delete "
-                "leftover files or unrelated Registry data."
-            ));
-        } else {
-            main_window->set_audit_status(
-                slint::SharedString("Removal blocked — verification failed")
-            );
-            main_window->set_audit_details(
-                slint::SharedString(error + "\nNo changes were made.")
-            );
-        }
-    });
+    );
 
     main_window->on_cancel_cleanup([main_window]() {
         main_window->set_cleanup_dialog_visible(false);
