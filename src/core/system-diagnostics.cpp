@@ -1,7 +1,7 @@
 #include "core/system-diagnostics.hpp"
 
 #include <windows.h>
-#include <sddl.h>
+#include <winsvc.h>
 
 #include <cstddef>
 #include <string>
