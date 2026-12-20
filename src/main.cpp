@@ -192,6 +192,11 @@ int main()
             if (!uvr::core::create_registry_backup(
                     latest_report->cleanup_candidates,
                     backup_directory, error)) {
+                std::string log_error;
+                uvr::core::AuditHistory::append_action(
+                    "Backup + uninstall", "Backup failed; removal aborted: " + error,
+                    log_error
+                );
                 main_window->set_audit_status(
                     slint::SharedString("Backup failed — removal aborted")
                 );
@@ -203,6 +208,13 @@ int main()
 
             if (uvr::core::launch_verified_uninstaller(
                     *install_directory, error)) {
+                std::string log_error;
+                uvr::core::AuditHistory::append_action(
+                    "Backup + uninstall",
+                    "Registry backup saved to " + backup_directory +
+                        "; verified vendor uninstaller launched.",
+                    log_error
+                );
                 main_window->set_audit_status(
                     slint::SharedString("Backup saved — uninstaller launched")
                 );
@@ -214,6 +226,12 @@ int main()
                     "entries are not force-deleted."
                 ));
             } else {
+                std::string log_error;
+                uvr::core::AuditHistory::append_action(
+                    "Backup + uninstall",
+                    "Uninstaller launch blocked after Registry backup: " + error,
+                    log_error
+                );
                 main_window->set_audit_status(
                     slint::SharedString("Uninstaller launch blocked")
                 );
@@ -244,6 +262,12 @@ int main()
 
             if (uvr::core::launch_verified_uninstaller(
                     *install_directory, error)) {
+                std::string log_error;
+                uvr::core::AuditHistory::append_action(
+                    "Uninstall without backup",
+                    "Verified vendor uninstaller launched; user chose to skip backup.",
+                    log_error
+                );
                 main_window->set_audit_status(
                     slint::SharedString("UltraViewer uninstaller launched")
                 );
@@ -255,6 +279,12 @@ int main()
                     "user data and system traces are not force-deleted."
                 ));
             } else {
+                std::string log_error;
+                uvr::core::AuditHistory::append_action(
+                    "Uninstall without backup",
+                    "Uninstaller launch blocked: " + error,
+                    log_error
+                );
                 main_window->set_audit_status(
                     slint::SharedString("Removal blocked — verification failed")
                 );
@@ -266,6 +296,10 @@ int main()
     );
 
     main_window->on_cancel_cleanup([main_window]() {
+        std::string log_error;
+        uvr::core::AuditHistory::append_action(
+            "Cleanup", "Cancelled by user; no changes made.", log_error
+        );
         main_window->set_cleanup_dialog_visible(false);
         main_window->set_audit_status(
             slint::SharedString("Cleanup cancelled — no changes made")
