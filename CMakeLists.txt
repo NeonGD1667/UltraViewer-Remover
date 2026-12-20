@@ -1,4 +1,3 @@
-
 cmake_minimum_required(VERSION 3.25)
 
 project(UltraViewerRemover
@@ -29,6 +28,7 @@ find_package(Threads REQUIRED)
 add_executable(UltraViewerRemover
     src/main.cpp
     src/core/system-audit.cpp
+    src/core/audit-history.cpp
 )
 
 slint_target_sources(
