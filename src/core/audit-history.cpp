@@ -7,6 +7,7 @@
 #include <iomanip>
 #include <sstream>
 #include <string>
+#include <system_error>
 
 namespace uvr::core {
 
@@ -206,7 +207,12 @@ bool AuditHistory::append(
 
     const auto csv_path =
         std::filesystem::path(directory) / L"activity.csv";
-    const bool csv_exists = std::filesystem::exists(csv_path);
+    std::error_code csv_status_error;
+    const bool csv_exists = std::filesystem::exists(csv_path, csv_status_error);
+    if (csv_status_error) {
+        error = "Could not inspect the CSV audit history file.";
+        return false;
+    }
     std::ofstream csv_output(
         csv_path, std::ios::binary | std::ios::app
     );
