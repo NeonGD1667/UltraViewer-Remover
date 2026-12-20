@@ -259,7 +259,7 @@ bool remove_verified_ultraviewer_service(
     SC_HANDLE manager = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
     if (!manager) {
         details += "RETAINED: UltraViewService (Service Control Manager access unavailable).\n";
-        return true;
+        return false;
     }
 
     SC_HANDLE service = OpenServiceW(manager, L"UltraViewService",
@@ -269,6 +269,7 @@ bool remove_verified_ultraviewer_service(
         CloseServiceHandle(manager);
         if (error != ERROR_SERVICE_DOES_NOT_EXIST) {
             details += "RETAINED: UltraViewService (could not open the exact service).\n";
+            return false;
         }
         return true;
     }
@@ -278,7 +279,7 @@ bool remove_verified_ultraviewer_service(
         details += "RETAINED: UltraViewService (live ImagePath could not be read).\n";
         CloseServiceHandle(service);
         CloseServiceHandle(manager);
-        return true;
+        return false;
     }
 
     DWORD expanded_size = ExpandEnvironmentStringsW(raw_image_path.c_str(), nullptr, 0);
@@ -286,7 +287,7 @@ bool remove_verified_ultraviewer_service(
         details += "RETAINED: UltraViewService (ImagePath could not be expanded).\n";
         CloseServiceHandle(service);
         CloseServiceHandle(manager);
-        return true;
+        return false;
     }
     std::wstring expanded(expanded_size, L'\0');
     const DWORD expanded_written =
@@ -306,7 +307,7 @@ bool remove_verified_ultraviewer_service(
         details += "RETAINED: UltraViewService (ImagePath could not be parsed safely).\n";
         CloseServiceHandle(service);
         CloseServiceHandle(manager);
-        return true;
+        return false;
     }
     const std::wstring binary_argument = argv[0];
     LocalFree(argv);
@@ -317,18 +318,18 @@ bool remove_verified_ultraviewer_service(
         details += "RETAINED: UltraViewService (verified installation directory is unavailable).\n";
         CloseServiceHandle(service);
         CloseServiceHandle(manager);
-        return true;
+        return false;
     }
     const auto binary = std::filesystem::canonical(binary_argument, ec);
     if (ec || !std::filesystem::is_regular_file(binary, ec) || ec ||
-        binary.parent_path() != expected ||
+        _wcsicmp(binary.parent_path().c_str(), expected.c_str()) != 0 ||
         _wcsicmp(binary.filename().c_str(), L"UltraViewer_Service.exe") != 0 ||
         !has_valid_signature(binary.wstring()) ||
         !has_ultraviewer_product_metadata(binary.wstring())) {
         details += "RETAINED: UltraViewService (ImagePath is not a signed UltraViewer_Service.exe inside the audited installation directory).\n";
         CloseServiceHandle(service);
         CloseServiceHandle(manager);
-        return true;
+        return false;
     }
 
     SERVICE_STATUS_PROCESS status{};
@@ -338,7 +339,7 @@ bool remove_verified_ultraviewer_service(
         details += "RETAINED: UltraViewService (service status could not be verified).\n";
         CloseServiceHandle(service);
         CloseServiceHandle(manager);
-        return true;
+        return false;
     }
 
     if (status.dwCurrentState != SERVICE_STOPPED) {
@@ -348,7 +349,7 @@ bool remove_verified_ultraviewer_service(
             details += "RETAINED: UltraViewService (verified service could not be stopped).\n";
             CloseServiceHandle(service);
             CloseServiceHandle(manager);
-            return true;
+            return false;
         }
 
         bool stopped = false;
@@ -365,18 +366,19 @@ bool remove_verified_ultraviewer_service(
             details += "RETAINED: UltraViewService (stop operation did not complete).\n";
             CloseServiceHandle(service);
             CloseServiceHandle(manager);
-            return true;
+            return false;
         }
     }
 
-    if (!DeleteService(service)) {
+    const bool deleted = DeleteService(service) != FALSE;
+    if (!deleted) {
         details += "RETAINED: UltraViewService (Windows refused the verified service deletion).\n";
     } else {
         details += "REMOVED: UltraViewService (exact ImagePath, signature and product metadata verified).\n";
     }
     CloseServiceHandle(service);
     CloseServiceHandle(manager);
-    return true;
+    return deleted;
 }
 
 bool delete_registry_key_if_path_correlates(
@@ -512,7 +514,8 @@ bool force_cleanup_verified_traces(
         // The service is handled before its installation folder. It is deleted
         // only when the exact service ImagePath, signed binary and ProductName
         // all match the install directory captured by the pre-uninstall audit.
-        remove_verified_ultraviewer_service(expected_install, details);
+        const bool service_is_gone =
+            remove_verified_ultraviewer_service(expected_install, details);
 
         const std::array<std::pair<const wchar_t*, const wchar_t*>, 3> data_roots{{
             {L"APPDATA", L"Current-user Roaming AppData"},
@@ -528,14 +531,18 @@ bool force_cleanup_verified_traces(
             {L"ProgramFiles", L"Program Files"},
             {L"ProgramFiles(x86)", L"Program Files (x86)"}
         }};
-        for (const auto& [variable, label] : install_roots) {
-            remove_exact_product_directory(environment_path(variable), label, details);
+        if (service_is_gone) {
+            for (const auto& [variable, label] : install_roots) {
+                remove_exact_product_directory(environment_path(variable), label, details);
+            }
+        } else {
+            details += "RETAINED: Program Files installation folders because UltraViewService still exists or could not be verified.\\n";
         }
 
-        delete_registry_key_if_path_correlates(
+        if (service_is_gone) delete_registry_key_if_path_correlates(
             HKEY_LOCAL_MACHINE, L"SOFTWARE\\UltraViewer", KEY_WOW64_64KEY,
             expected_install, "HKLM 64-bit UltraViewer key", details);
-        delete_registry_key_if_path_correlates(
+        if (service_is_gone) delete_registry_key_if_path_correlates(
             HKEY_LOCAL_MACHINE, L"SOFTWARE\\UltraViewer", KEY_WOW64_32KEY,
             expected_install, "HKLM 32-bit UltraViewer key", details);
 
