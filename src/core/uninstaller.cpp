@@ -7,7 +7,6 @@
 #include <winver.h>
 
 #include <cwctype>
-#include <windows.h>
 #include <filesystem>
 #include <string>
 #include <vector>
