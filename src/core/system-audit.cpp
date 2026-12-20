@@ -127,7 +127,30 @@ std::wstring read_registry_string(
     }
 
     buffer.back() = L'\0';
-    return std::wstring(buffer.data());
+    std::wstring value(buffer.data());
+
+    // InstallLocation is commonly stored as REG_EXPAND_SZ. Expand it before
+    // asking std::filesystem to inspect the path.
+    if (type == REG_EXPAND_SZ) {
+        const DWORD expanded_size =
+            ExpandEnvironmentStringsW(value.c_str(), nullptr, 0);
+        if (expanded_size == 0 || expanded_size > 32768) {
+            return {};
+        }
+
+        std::vector<wchar_t> expanded(expanded_size, L'\\0');
+        const DWORD expanded_written = ExpandEnvironmentStringsW(
+            value.c_str(),
+            expanded.data(),
+            expanded_size
+        );
+        if (expanded_written == 0 || expanded_written > expanded_size) {
+            return {};
+        }
+        return std::wstring(expanded.data());
+    }
+
+    return value;
 }
 
 std::string registry_root_name(HKEY root)
