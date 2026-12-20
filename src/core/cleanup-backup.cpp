@@ -6,7 +6,8 @@
 #include <fstream>
 #include <string>
 #include <vector>
-#include <sstream>
+#include <exception>
+#include <system_error>
 
 namespace uvr::core {
 namespace {
@@ -98,10 +99,14 @@ bool create_registry_backup(
 
         SYSTEMTIME now{};
         GetLocalTime(&now);
-        wchar_t timestamp[32]{};
-        swprintf_s(timestamp, L"%04u%02u%02u-%02u%02u%02u",
-            now.wYear, now.wMonth, now.wDay,
-            now.wHour, now.wMinute, now.wSecond);
+        const auto two_digits = [](unsigned value) {
+            return std::wstring(value < 10 ? L"0" : L"") + std::to_wstring(value);
+        };
+        const std::wstring timestamp =
+            std::to_wstring(now.wYear) + two_digits(now.wMonth) +
+            two_digits(now.wDay) + L"-" + two_digits(now.wHour) +
+            two_digits(now.wMinute) + two_digits(now.wSecond) +
+            L"-" + std::to_wstring(GetCurrentProcessId());
 
         const auto backup_root =
             std::filesystem::path(local_app_data) /
@@ -176,8 +181,9 @@ bool create_registry_backup(
         std::size_t file_index = 0;
         for (const auto& target : unique) {
             ++file_index;
-            wchar_t filename[40]{};
-            swprintf_s(filename, L"registry-%02zu.reg", file_index);
+            const std::wstring filename =
+                L"registry-" + (file_index < 10 ? L"0" : L"") +
+                std::to_wstring(file_index) + L".reg";
             std::wstring export_error;
             if (run_reg_export(
                     target.key, backup_root / filename, target.view, export_error)) {
