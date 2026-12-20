@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cwctype>
 #include <filesystem>
+#include <iterator>
 #include <system_error>
 #include <sstream>
 #include <string>
