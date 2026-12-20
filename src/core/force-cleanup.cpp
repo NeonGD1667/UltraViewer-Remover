@@ -3,6 +3,8 @@
 #include <windows.h>
 
 #include <array>
+#include <exception>
+#include <utility>
 #include <filesystem>
 #include <string>
 #include <system_error>
