@@ -328,7 +328,7 @@ export component MainWindow inherits Window {
                         }
 
                         Text {
-                            text: "Backup = back up, then continue. No = continue without backup. Cancel = make no changes. Unverified targets remain protected.";
+                            text: "Backup = back up first, then continue only if checks pass. No = skip backup, but ownership checks still apply. Cancel = make no changes. This build currently protects all detected targets.";
                             color: #a7b7ab;
                             font-size: 11px;
                             wrap: word-wrap;
