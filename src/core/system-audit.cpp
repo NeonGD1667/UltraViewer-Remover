@@ -25,6 +25,15 @@ namespace {
 constexpr wchar_t kUninstallPath[] =
     L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall";
 
+bool equals_case_insensitive(const std::wstring& left, const std::wstring& right)
+{
+    if (left.size() != right.size()) return false;
+    for (std::size_t i = 0; i < left.size(); ++i) {
+        if (std::towlower(left[i]) != std::towlower(right[i])) return false;
+    }
+    return true;
+}
+
 bool contains_ultraviewer(const std::wstring& value)
 {
     std::wstring normalized = value;
@@ -477,8 +486,10 @@ void scan_services(
                     binary_path = query_service_binary_path(service);
                 }
 
+                const bool exact_known_service =
+                    equals_case_insensitive(item.lpServiceName, L"UltraViewService");
                 const bool matched =
-                    contains_ultraviewer(item.lpServiceName) ||
+                    exact_known_service ||
                     contains_ultraviewer(item.lpDisplayName) ||
                     contains_ultraviewer(binary_path);
 
@@ -509,8 +520,12 @@ void scan_services(
                     candidate.display_name = to_utf8(item.lpDisplayName);
                     candidate.exact_target = to_utf8(item.lpServiceName);
                     candidate.evidence =
-                        "Service text matched; publisher and product ownership "
-                        "require independent verification.";
+                        std::string(exact_known_service
+                            ? "Exact service name observed in multiple UltraViewer uninstall inventories; "
+                            : "Service display name or binary path contains UltraViewer; ") +
+                        "live ImagePath containment, binary signature and product metadata "
+                        "must be verified before this candidate can ever be deleted. "
+                        "See docs/ULTRAVIEWER-IDENTIFIERS.md.";
                     candidate.identity_verified = false;
                     candidates.push_back(std::move(candidate));
                 }
