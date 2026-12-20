@@ -16,9 +16,19 @@ concurrency:
 
 jobs:
   build:
-    name: Build (Windows x64)
+    name: Build (Windows ${{ matrix.arch }})
     runs-on: windows-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86
+            cmake_arch: Win32
+            artifact: UltraViewer-Remover-windows-x86
+          - arch: x64
+            cmake_arch: x64
+            artifact: UltraViewer-Remover-windows-x64
 
     steps:
       - name: Checkout repository
@@ -27,23 +37,13 @@ jobs:
       - name: Setup CMake
         uses: lukka/get-cmake@latest
 
-      - name: Setup Ninja
-        uses: seanmiddleditch/gha-setup-ninja@master
-
-      - name: Setup Clang
-        uses: egor-tensin/setup-clang@v1
-        with:
-          version: latest
-
       - name: Configure
         shell: pwsh
         run: |
-          cmake -S . -B build -G Ninja `
-            -DCMAKE_CXX_COMPILER=clang++ `
-            -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build -G "Visual Studio 17 2022" -A ${{ matrix.cmake_arch }}
 
       - name: Build
-        run: cmake --build build --config Release
+        run: cmake --build build --config Release --parallel
 
       - name: Run tests
         run: ctest --test-dir build --output-on-failure -C Release
@@ -51,8 +51,6 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: UltraViewer-Remover-windows-x64
-          path: |
-            build/UltraViewerRemover.exe
-            build/*.dll
+          name: ${{ matrix.artifact }}
+          path: build/Release/UltraViewerRemover.exe
           if-no-files-found: error
