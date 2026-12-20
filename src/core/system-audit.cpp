@@ -138,7 +138,7 @@ std::wstring read_registry_string(
             return {};
         }
 
-        std::vector<wchar_t> expanded(expanded_size, L'\\0');
+        std::vector<wchar_t> expanded(expanded_size, L'\0');
         const DWORD expanded_written = ExpandEnvironmentStringsW(
             value.c_str(),
             expanded.data(),
