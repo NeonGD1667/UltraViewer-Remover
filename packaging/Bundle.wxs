@@ -7,7 +7,7 @@
         Version="0.1.0"
         UpgradeCode="$(var.BundleUpgradeCode)">
         <BootstrapperApplication>
-            <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense" />
+            <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense" LicenseUrl="" ShowVersion="yes" />
         </BootstrapperApplication>
         <Chain>
             <MsiPackage SourceFile="$(var.MsiPath)" Vital="yes" />
