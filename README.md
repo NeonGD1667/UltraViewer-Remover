@@ -87,7 +87,7 @@ HKCU `UltraViewer_Desktop` settings, startup entries/shortcuts, Windows Error Re
 
 ## Safety
 
-The Deep Scan remains read-only. Destructive actions are limited to the explicit uninstall and separately confirmed post-uninstall cleanup phases. Cleanup does not follow reparse points, remove unrelated startup entries, clear WER reports, or touch other Windows profiles. The cleanup implementation still requires validation against a real UltraViewer installation on supported Windows versions; test in a disposable VM or snapshot first..
+The Deep Scan remains read-only. Destructive actions are limited to the explicit uninstall and separately confirmed post-uninstall cleanup phases. Cleanup does not follow reparse points, remove unrelated startup entries, clear WER reports, or touch other Windows profiles. The cleanup implementation still requires validation against a real UltraViewer installation on supported Windows versions; test in a disposable VM or snapshot first.
 
 ## License
 
