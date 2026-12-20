@@ -21,7 +21,7 @@ std::wstring history_directory()
         return {};
     }
 
-    std::wstring base(static_cast<std::size_t>(required), L'\\0');
+    std::wstring base(static_cast<std::size_t>(required), L'\0');
     const DWORD written = GetEnvironmentVariableW(
         L"LOCALAPPDATA", base.data(), required
     );
@@ -48,7 +48,7 @@ std::string path_to_utf8(const std::wstring& value)
         return {};
     }
 
-    std::string result(static_cast<std::size_t>(required), '\\0');
+    std::string result(static_cast<std::size_t>(required), '\0');
     const int written = WideCharToMultiByte(
         CP_UTF8, 0, value.c_str(), -1, result.data(), required,
         nullptr, nullptr
