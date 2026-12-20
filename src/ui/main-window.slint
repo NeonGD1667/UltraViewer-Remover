@@ -19,6 +19,9 @@ export component MainWindow inherits Window {
         "Run a system audit to inspect UltraViewer-related components.";
 
     in-out property <bool> audit-running: false;
+    in-out property <bool> audit-has-results: false;
+
+    callback show-cleanup-preview();
 
     callback start-audit();
 
@@ -285,8 +288,12 @@ export component MainWindow inherits Window {
                             }
 
                             Button {
-                                text: "Coming Soon";
-                                enabled: false;
+                                text: "Review Cleanup Preview";
+                                enabled: root.audit-has-results
+                                    && !root.audit-running;
+                                clicked => {
+                                    root.show-cleanup-preview();
+                                }
                             }
                         }
                     }
