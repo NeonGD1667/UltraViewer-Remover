@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <string>
 #include <version>
 #include <vector>
@@ -24,7 +25,7 @@ inline constexpr bool kUsesStdInplaceVector = false;
 #endif
 
 // Returns false when the bounded audit result list is full.
-[[nodiscard]] bool append_finding(
+bool append_finding(
     AuditFindingList& findings,
     std::string finding
 );
