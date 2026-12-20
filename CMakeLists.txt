@@ -29,6 +29,8 @@ add_executable(UltraViewerRemover
     src/main.cpp
     src/core/system-audit.cpp
     src/core/audit-history.cpp
+    src/core/audit-collection.cpp
+    src/core/system-diagnostics.cpp
 )
 
 slint_target_sources(
