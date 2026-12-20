@@ -39,7 +39,7 @@
                     Name="UltraViewer Remover"
                     Target="[INSTALLFOLDER]UltraViewerRemover.exe"
                     WorkingDirectory="INSTALLFOLDER" />
-                <RemoveFolder Id="RemoveProgramMenuFolder" On="uninstall" />
+                <RemoveFolder Id="RemoveProgramMenuFolder" Directory="ProgramMenuDir" On="uninstall" />
                 <RegistryValue
                     Root="HKLM"
                     Key="Software\NeonGD1667\UltraViewerRemover"
