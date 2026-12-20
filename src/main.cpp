@@ -2,8 +2,11 @@
 #include "core/system-audit.hpp"
 #include "core/audit-history.hpp"
 #include "core/system-diagnostics.hpp"
+#include "core/uninstaller.hpp"
 
+#include <algorithm>
 #include <cstddef>
+#include <vector>
 #include <exception>
 #include <optional>
 #include <string>
@@ -167,28 +170,63 @@ int main()
     main_window->on_skip_backup_cleanup([main_window, &latest_report]() {
         main_window->set_cleanup_dialog_visible(false);
 
-        std::size_t eligible = 0;
-        if (latest_report.has_value()) {
-            for (const auto& candidate : latest_report->cleanup_candidates) {
-                if (candidate.identity_verified &&
-                    candidate.risk != uvr::core::CleanupRisk::Protected) {
-                    ++eligible;
-                }
+        if (!latest_report.has_value()) {
+            main_window->set_audit_status(
+                slint::SharedString("Run an audit first")
+            );
+            return;
+        }
+
+        // The executor accepts only the audited install directory and
+        // independently validates its canonical path, signature and metadata.
+        std::vector<std::string> install_directories;
+        for (const auto& candidate : latest_report->cleanup_candidates) {
+            if (candidate.kind != uvr::core::CleanupTargetKind::File ||
+                candidate.exact_target.empty()) {
+                continue;
+            }
+            if (std::find(install_directories.begin(),
+                          install_directories.end(),
+                          candidate.exact_target) == install_directories.end()) {
+                install_directories.push_back(candidate.exact_target);
             }
         }
 
-        const std::string message =
-            eligible == 0
-                ? "REMOVAL ABORTED — NO VERIFIED TARGETS\n\n"
-                  "You chose to continue without a backup, but the audit has "
-                  "not verified ownership of any target. The safety check "
-                  "cannot be bypassed by choosing No. Nothing was removed."
-                : "Removal is not available for this build. No changes were made.";
+        if (install_directories.size() != 1) {
+            main_window->set_audit_status(
+                slint::SharedString("Removal not started — ambiguous install path")
+            );
+            main_window->set_audit_details(slint::SharedString(
+                install_directories.empty()
+                    ? "No registered UltraViewer installation directory was found. "
+                      "No files, Registry keys or services were changed."
+                    : "More than one distinct UltraViewer installation directory "
+                      "was found. Review each installation separately. Nothing "
+                      "was changed."
+            ));
+            return;
+        }
 
-        main_window->set_audit_status(
-            slint::SharedString("Removal blocked — targets protected")
-        );
-        main_window->set_audit_details(slint::SharedString(message));
+        std::string error;
+        if (uvr::core::launch_verified_uninstaller(
+                install_directories.front(), error)) {
+            main_window->set_audit_status(
+                slint::SharedString("UltraViewer uninstaller launched")
+            );
+            main_window->set_audit_details(slint::SharedString(
+                "The signed UltraViewer uninstaller was launched with Windows "
+                "elevation. Complete or cancel its own wizard. Run another audit "
+                "afterwards to verify the result. This tool does not force-delete "
+                "leftover files or unrelated Registry data."
+            ));
+        } else {
+            main_window->set_audit_status(
+                slint::SharedString("Removal blocked — verification failed")
+            );
+            main_window->set_audit_details(
+                slint::SharedString(error + "\nNo changes were made.")
+            );
+        }
     });
 
     main_window->on_cancel_cleanup([main_window]() {
