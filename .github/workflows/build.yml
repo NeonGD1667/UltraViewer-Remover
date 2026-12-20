@@ -17,7 +17,7 @@ concurrency:
 jobs:
   build:
     name: Build (Windows ${{ matrix.arch }})
-    runs-on: windows-latest
+    runs-on: windows-2025-vs2026
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -60,7 +60,7 @@ jobs:
   package:
     name: Package MSI and EXE installers
     needs: build
-    runs-on: windows-latest
+    runs-on: windows-2025-vs2026
     timeout-minutes: 30
     steps:
       - name: Checkout repository
@@ -93,6 +93,21 @@ jobs:
           $buildDir = (Resolve-Path "staging/UltraViewer-Remover-windows-x64").Path
           wix build -arch x64 -d "BuildDir=$buildDir" -d UpgradeCode=8A0C3B64-0A70-4D6C-9A17-9C23D5A1C201 -o artifacts/UltraViewerRemover-x64.msi packaging/Product.wxs
           wix build -ext WixToolset.Bal.wixext -arch x64 -d MsiPath="$((Resolve-Path 'artifacts/UltraViewerRemover-x64.msi').Path)" -d BundleUpgradeCode=8A0C3B64-0A70-4D6C-9A17-9C23D5A1C202 -o artifacts/UltraViewerRemover-Setup-x64.exe packaging/Bundle.wxs
+
+      - name: Validate installer outputs
+        shell: pwsh
+        run: |
+          $expected = @(
+            "artifacts/UltraViewerRemover-x86.msi",
+            "artifacts/UltraViewerRemover-Setup-x86.exe",
+            "artifacts/UltraViewerRemover-x64.msi",
+            "artifacts/UltraViewerRemover-Setup-x64.exe"
+          )
+          foreach ($file in $expected) {
+            if (!(Test-Path $file) -or (Get-Item $file).Length -le 0) {
+              throw "Installer output missing or empty: $file"
+            }
+          }
 
       - name: Upload installers
         uses: actions/upload-artifact@v4
