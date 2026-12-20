@@ -1,25 +1,28 @@
 # UVR Audit Suite – implementation status
 
-This document tracks the staged implementation of the audit and cleanup workflow.
+## Implemented
 
-## Implemented in this branch
-
-- Read-only Registry uninstall-entry inspection.
+- Read-only Registry uninstall-entry inspection in 32-bit and 64-bit views.
 - Read-only Windows service inspection.
 - Running-process inspection.
-- Windows environment diagnostics (edition, display version, build, native architecture, elevation and Service Control Manager access).
-- A bounded audit finding collection that uses C++26 `std::inplace_vector` when the active standard library advertises `__cpp_lib_inplace_vector >= 202406L`.
-- A `std::vector` fallback for Clang + standard-library combinations that do not ship that C++26 facility yet.
+- Read-only inspection of registered install locations.
+- Windows diagnostics: Windows edition/version/build, native architecture, elevation and Service Control Manager access.
+- C++26 `std::inplace_vector` audit collection when the active standard library advertises `__cpp_lib_inplace_vector >= 202406L`, with a fallback for toolchains that do not ship it.
+- Typed cleanup-preview candidates for Registry keys, services and registered install directories.
+- Dashboard action to review the cleanup preview.
+- Audit history in human-readable log, JSONL and CSV formats.
+- A safety test for protected preview defaults.
+- CI triggers for pushes and pull requests.
 
-## Planned follow-up
+## Intentionally disabled
 
-1. Convert string-only findings into typed detection records with evidence and confidence.
-2. Add a read-only cleanup preview with per-item selection and protected/unknown states.
-3. Upgrade audit history with structured records and JSON/CSV export.
-4. Add backup/restore support and transactional cleanup operations.
+The cleanup preview is review-only. All candidates default to unselected and unverified targets are marked Protected. The executor currently reports zero executable cleanup actions.
 
-## Safety boundary
+Registry, service and file deletion are not enabled yet. Before enabling them, implement and test:
+1. Exact product ownership verification (not a name substring alone).
+2. Resource-specific backup and tested restore.
+3. Per-target user selection and final confirmation.
+4. Revalidation immediately before each mutation.
+5. Audit records for success, failure and skipped actions.
 
-Registry and service inspection remains read-only. This branch does not delete Registry keys or values, stop or delete services, or remove files.
-
-A future cleanup implementation must require verified product ownership, an explicit user review and confirmation, a successful backup where applicable, and a revalidation immediately before each change. Unknown or shared resources must remain protected. Service state restoration must not be represented as guaranteed merely because configuration data was exported.
+Service configuration snapshots must not be described as full restoration of service runtime state.
