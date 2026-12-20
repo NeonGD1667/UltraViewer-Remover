@@ -69,7 +69,7 @@ bool has_ultraviewer_product_metadata(const std::wstring& path)
     const UINT count = translation_bytes / sizeof(Translation);
     for (UINT i = 0; i < count; ++i) {
         wchar_t query[96]{};
-        swprintf_s(query, std::size(query),
+        swprintf_s(query, 96,
                    L"\\StringFileInfo\\%04x%04x\\ProductName",
                    translations[i].language, translations[i].code_page);
 
