@@ -14,6 +14,7 @@
 #include <system_error>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace uvr::core {
@@ -273,8 +274,9 @@ void scan_registry(
                 to_utf8(kUninstallPath) + "\\" +
                 to_utf8(subkey_name);
             candidate.evidence =
-                "Uninstall entry matched product name or subkey text; "
-                "ownership has not yet been independently verified.";
+                std::string("Uninstall entry matched product name or subkey text; view: ") +
+                view_name +
+                ". Ownership has not yet been independently verified.";
             candidate.identity_verified = false;
             candidates.push_back(std::move(candidate));
         }
