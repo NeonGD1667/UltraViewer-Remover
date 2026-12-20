@@ -77,7 +77,7 @@ See [docs/DEEP-SCAN.md](docs/DEEP-SCAN.md) for exact scan locations, result sema
 
 ## Removal flow
 
-The **Backup** option exports exact UltraViewer-related Registry keys to `%LOCALAPPDATA%\\UltraViewerRemover\\Backups` before launching the verified vendor uninstaller. If the backup cannot export at least one matching key, removal is aborted. **No** launches the same verified, signed vendor uninstaller without creating a backup. **Cancel** makes no changes. After the vendor wizard completes, run Deep Scan again to review remaining traces.
+The **Backup** option exports exact UltraViewer-related Registry keys to `%LOCALAPPDATA%\\UltraViewerRemover\\Backups` before launching the verified vendor uninstaller. If no matching key can be exported, removal is aborted. **No** launches the same verified, signed vendor uninstaller without creating a backup. **Cancel** makes no changes. Both removal paths re-run Deep Scan immediately before acting and require one unambiguous install directory plus a valid Authenticode signature and UltraViewer product metadata on `unins000.exe`. After the vendor wizard completes, run Deep Scan again to review remaining traces.
 
 The tool does not force-delete user data, Windows Error Reporting data, ambiguous Registry entries, or system components based only on a matching name. The vendor uninstaller performs the main application removal.
 
