@@ -367,7 +367,7 @@ int main()
                 details += "\\n\\nPost-cleanup audit could not be completed.";
             }
             main_window->set_audit_status(
-                slint::SharedString("Force cleanup finished")
+                slint::SharedString("Force cleanup finished — review retained items")
             );
             main_window->set_audit_details(slint::SharedString(details));
         }
