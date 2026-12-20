@@ -6,12 +6,12 @@
         Version="0.1.0"
         UpgradeCode="$(var.UpgradeCode)"
         Scope="perMachine"
-        Platform="$(var.Platform)">
+>
 
         <MajorUpgrade DowngradeErrorMessage="A newer version of UltraViewer Remover is already installed." />
         <MediaTemplate EmbedCab="yes" />
 
-        <StandardDirectory Id="$(var.ProgramFilesFolder)">
+        <StandardDirectory Id="ProgramFiles6432Folder">
             <Directory Id="INSTALLFOLDER" Name="UltraViewer Remover" />
         </StandardDirectory>
 
