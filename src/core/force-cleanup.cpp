@@ -56,7 +56,7 @@ bool has_remaining_vendor_uninstaller()
     for (const auto* variable : roots) {
         const DWORD needed = GetEnvironmentVariableW(variable, nullptr, 0);
         if (needed == 0 || needed > 32768) continue;
-        std::wstring root(needed, L'\\0');
+        std::wstring root(needed, L'\0');
         const DWORD written = GetEnvironmentVariableW(variable, root.data(), needed);
         if (written == 0 || written >= needed) continue;
         root.resize(written);
