@@ -682,7 +682,7 @@ void scan_startup_run_keys(
         wchar_t value_name[512]{};
         DWORD name_length = static_cast<DWORD>(std::size(value_name));
         DWORD type = 0;
-        BYTE data[8192]{};
+        alignas(wchar_t) BYTE data[8192]{};
         DWORD data_size = sizeof(data);
         const LONG result = RegEnumValueW(
             key, index, value_name, &name_length, nullptr,
@@ -692,7 +692,8 @@ void scan_startup_run_keys(
         ++index;
         if (result != ERROR_SUCCESS ||
             (type != REG_SZ && type != REG_EXPAND_SZ) ||
-            data_size < sizeof(wchar_t)) continue;
+            data_size < sizeof(wchar_t) ||
+            data_size % sizeof(wchar_t) != 0) continue;
 
         const auto* chars = reinterpret_cast<const wchar_t*>(data);
         const std::wstring command(chars, data_size / sizeof(wchar_t));
