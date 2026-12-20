@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 #include <exception>
+#include <utility>
 #include <system_error>
 
 namespace uvr::core {
