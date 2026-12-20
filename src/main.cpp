@@ -247,7 +247,7 @@ int main()
     );
 
     main_window->on_skip_backup_cleanup(
-        [main_window, &latest_report, &resolve_install_directory]() {
+        [main_window, &latest_report, &resolve_install_directory, &verified_install_directory]() {
             main_window->set_cleanup_dialog_visible(false);
             // Revalidate the installation immediately before starting removal.
             latest_report = uvr::core::SystemAudit::run();
