@@ -29,7 +29,7 @@
         <ComponentGroup Id="ApplicationFiles" Directory="INSTALLFOLDER">
             <Files
                 Include="$(var.BuildDir)\**"
-                Exclude="$(var.BuildDir)\**\*.pdb;$(var.BuildDir)\**\*.ilk;$(var.BuildDir)\**\*.obj" />
+                Exclude="$(var.BuildDir)\**\*.pdb;$(var.BuildDir)\**\*.ilk;$(var.BuildDir)\**\*.obj;$(var.BuildDir)\\**\\*.lib;$(var.BuildDir)\\**\\UVR-*-Tests.exe" />
         </ComponentGroup>
 
         <ComponentGroup Id="StartMenuEntries" Directory="ProgramMenuDir">
