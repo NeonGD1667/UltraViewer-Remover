@@ -33,6 +33,7 @@ add_executable(UltraViewerRemover
     src/core/audit-collection.cpp
     src/core/system-diagnostics.cpp
     src/core/cleanup-preview.cpp
+    src/core/cleanup-backup.cpp
     src/core/uninstaller.cpp
 )
 
