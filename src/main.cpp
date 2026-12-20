@@ -277,7 +277,7 @@ int main()
                 main_window->set_audit_details(slint::SharedString(
                     "You chose to continue without a Registry backup. "
                     "The verified, signed UltraViewer uninstaller was launched. "
-                    "Complete or cancel its wizard. After it fully closes, use "
+                    "Finish the vendor wizard successfully. If you cancel or it fails, do not use "
                     "Force Cleanup Leftovers to remove exact allow-listed remnants."
                 ));
             } else {
