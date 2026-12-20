@@ -533,10 +533,9 @@ bool force_cleanup_verified_traces(
         const bool service_is_gone =
             remove_verified_ultraviewer_service(expected_install, details);
 
-        const std::array<std::pair<const wchar_t*, const wchar_t*>, 3> data_roots{{
+        const std::array<std::pair<const wchar_t*, const wchar_t*>, 2> data_roots{{
             {L"APPDATA", L"Current-user Roaming AppData"},
-            {L"LOCALAPPDATA", L"Current-user Local AppData"},
-            {L"PROGRAMDATA", L"ProgramData"}
+            {L"LOCALAPPDATA", L"Current-user Local AppData"}
         }};
         for (const auto& [variable, label] : data_roots) {
             remove_exact_product_directory(environment_path(variable), label, details);
@@ -563,7 +562,7 @@ bool force_cleanup_verified_traces(
             expected_install, "HKLM 32-bit UltraViewer key", details);
 
         details += "\nRETAINED FOR SAFETY: HKCU UltraViewer_Desktop settings unless they can be correlated to the audited install; startup values and shortcuts whose executable ownership cannot be verified; Windows Error Reporting; unknown paths and other Windows user profiles.\n";
-        details += "The exact product data folders above were removed only from the current account's known AppData roots and the machine ProgramData root.\n";
+        details += "Only the current account's exact Roaming and Local AppData product folders were removed. ProgramData remains protected.\n";
         return true;
     }
     catch (const std::exception&) {
