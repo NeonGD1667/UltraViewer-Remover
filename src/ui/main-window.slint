@@ -30,7 +30,9 @@ export component MainWindow inherits Window {
             background: #111a15;
             border-width: 0px;
             VerticalLayout {
-                padding: 24px 18px;
+                padding: 24px;
+                padding-left: 18px;
+                padding-right: 18px;
                 spacing: 22px;
 
                 VerticalLayout {
@@ -225,7 +227,9 @@ export component MainWindow inherits Window {
                     border-width: 1px;
                     border-color: #2a3d30;
                     VerticalLayout {
-                        padding: 22px 24px;
+                        padding: 22px;
+                        padding-left: 24px;
+                        padding-right: 24px;
                         spacing: 11px;
                         HorizontalLayout {
                             alignment: center;
@@ -409,7 +413,7 @@ export component MainWindow inherits Window {
                         }
                         Text {
                             text: "Backup = unavailable in this build. No = skip backup and launch the verified UltraViewer uninstaller if checks pass. Cancel = make no changes.";
-                            color: #9daf a3;
+                            color: #9dafa3;
                             font-size: 10px;
                             wrap: word-wrap;
                         }
