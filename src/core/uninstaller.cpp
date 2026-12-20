@@ -112,7 +112,7 @@ bool launch_verified_uninstaller(
             error = "The installation path is not valid UTF-8.";
             return false;
         }
-        std::wstring wide_path(static_cast<std::size_t>(required), L'\\0');
+        std::wstring wide_path(static_cast<std::size_t>(required), wchar_t{});
         if (MultiByteToWideChar(
                 CP_UTF8, MB_ERR_INVALID_CHARS, install_directory_utf8.c_str(),
                 -1, wide_path.data(), required) == 0) {
