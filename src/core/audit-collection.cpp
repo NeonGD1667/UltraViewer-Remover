@@ -1,5 +1,7 @@
 #include "core/audit-collection.hpp"
 
+#include <utility>
+
 namespace uvr::core {
 
 bool append_finding(
