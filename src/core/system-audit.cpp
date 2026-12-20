@@ -1,5 +1,6 @@
 
 #include "core/system-audit.hpp"
+#include "core/audit-collection.hpp"
 
 #include <windows.h>
 #include <winsvc.h>
@@ -142,7 +143,7 @@ void scan_registry(
     HKEY root,
     REGSAM view,
     const char* view_name,
-    std::vector<std::string>& findings
+    AuditFindingList& findings
 )
 {
     HKEY uninstall_key = nullptr;
@@ -257,7 +258,7 @@ void scan_registry(
                       : to_utf8(uninstall_string))
                   << "\n";
 
-            findings.push_back(entry.str());
+            append_finding(findings, entry.str());
         }
 
         RegCloseKey(app_key);
@@ -333,7 +334,7 @@ std::wstring query_service_binary_path(
         : L"";
 }
 
-void scan_services(std::vector<std::string>& findings)
+void scan_services(AuditFindingList& findings)
 {
     SC_HANDLE manager = OpenSCManagerW(
         nullptr,
@@ -342,7 +343,7 @@ void scan_services(std::vector<std::string>& findings)
     );
 
     if (!manager) {
-        findings.push_back(
+        append_finding(findings, 
             "[SERVICE]\n"
             "Could not access Service Control Manager."
         );
@@ -387,7 +388,7 @@ void scan_services(std::vector<std::string>& findings)
         nullptr
     )) {
         CloseServiceHandle(manager);
-        findings.push_back(
+        append_finding(findings, 
             "[SERVICE]\n"
             "Service enumeration failed."
         );
@@ -443,7 +444,7 @@ void scan_services(std::vector<std::string>& findings)
                       : to_utf8(binary_path))
                   << "\n";
 
-            findings.push_back(entry.str());
+            append_finding(findings, entry.str());
         }
 
         if (service) {
@@ -454,7 +455,7 @@ void scan_services(std::vector<std::string>& findings)
     CloseServiceHandle(manager);
 }
 
-void scan_processes(std::vector<std::string>& findings)
+void scan_processes(AuditFindingList& findings)
 {
     HANDLE snapshot = CreateToolhelp32Snapshot(
         TH32CS_SNAPPROCESS,
@@ -479,7 +480,7 @@ void scan_processes(std::vector<std::string>& findings)
                 entry << "PID: "
                       << process.th32ProcessID << "\n";
 
-                findings.push_back(entry.str());
+                append_finding(findings, entry.str());
             }
 
         } while (Process32NextW(snapshot, &process));
@@ -493,7 +494,7 @@ void scan_processes(std::vector<std::string>& findings)
 AuditReport SystemAudit::run()
 {
     AuditReport report;
-    std::vector<std::string> findings;
+    AuditFindingList findings;
 
     // Registry detection
     scan_registry(
