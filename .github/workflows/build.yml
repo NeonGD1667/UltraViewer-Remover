@@ -24,10 +24,14 @@ jobs:
       matrix:
         include:
           - arch: x86
-            cmake_arch: Win32
+            configure_preset: windows-x86
+            build_preset: release-x86
+            test_preset: test-x86
             artifact: UltraViewer-Remover-windows-x86
           - arch: x64
-            cmake_arch: x64
+            configure_preset: windows-x64
+            build_preset: release-x64
+            test_preset: test-x64
             artifact: UltraViewer-Remover-windows-x64
 
     steps:
@@ -40,10 +44,15 @@ jobs:
       - name: Verify Visual Studio 2026 generator support
         shell: pwsh
         run: |
-          $version = (cmake --version | Select-Object -First 1)
-          Write-Host "Using $version"
-          if ($version -notmatch 'cmake version 4\.[2-9]|cmake version [5-9]\.') {
-            throw "CMake 4.2 or newer is required for the Visual Studio 18 2026 generator."
+          $versionLine = cmake --version | Select-Object -First 1
+          Write-Host "Using $versionLine"
+          if ($versionLine -notmatch 'cmake version (\d+)\.(\d+)\.(\d+)') {
+            throw "Could not parse the installed CMake version."
+          }
+          $major = [int]$Matches[1]
+          $minor = [int]$Matches[2]
+          if ($major -lt 4 -or ($major -eq 4 -and $minor -lt 2)) {
+            throw "CMake 4.2 or newer is required for Visual Studio 18 2026."
           }
           $generators = cmake --help
           if (($generators -join "`n") -notmatch 'Visual Studio 18 2026') {
@@ -51,23 +60,21 @@ jobs:
           }
 
       - name: Configure
-        shell: pwsh
-        run: |
-          cmake -S . -B build -G "Visual Studio 18 2026" -A ${{ matrix.cmake_arch }}
+        run: cmake --preset ${{ matrix.configure_preset }}
 
       - name: Build
-        run: cmake --build build --config Release --parallel
+        run: cmake --build --preset ${{ matrix.build_preset }} --parallel
 
       - name: Run tests
-        run: ctest --test-dir build --output-on-failure -C Release
+        run: ctest --preset ${{ matrix.test_preset }}
 
       - name: Upload build payload
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
           path: |
-            build/Release/UltraViewerRemover.exe
-            build/Release/*.dll
+            build/${{ matrix.arch }}/Release/UltraViewerRemover.exe
+            build/${{ matrix.arch }}/Release/*.dll
           if-no-files-found: error
 
   package:
