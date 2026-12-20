@@ -35,6 +35,7 @@ add_executable(UltraViewerRemover
     src/core/cleanup-preview.cpp
     src/core/cleanup-backup.cpp
     src/core/uninstaller.cpp
+    src/core/force-cleanup.cpp
 )
 
 slint_target_sources(
