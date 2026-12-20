@@ -7,6 +7,7 @@
 #include <winver.h>
 
 #include <cwctype>
+#include <windows.h>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -95,12 +96,31 @@ bool is_inside_directory(
 } // namespace
 
 bool launch_verified_uninstaller(
-    const std::wstring& install_directory,
+    const std::string& install_directory_utf8,
     std::string& error)
 {
     try {
+        if (install_directory_utf8.empty()) {
+            error = "The audited installation directory is empty.";
+            return false;
+        }
+        const int required = MultiByteToWideChar(
+            CP_UTF8, MB_ERR_INVALID_CHARS, install_directory_utf8.c_str(),
+            -1, nullptr, 0);
+        if (required <= 1 || required > 32768) {
+            error = "The installation path is not valid UTF-8.";
+            return false;
+        }
+        std::wstring wide_path(static_cast<std::size_t>(required), L'\\0');
+        if (MultiByteToWideChar(
+                CP_UTF8, MB_ERR_INVALID_CHARS, install_directory_utf8.c_str(),
+                -1, wide_path.data(), required) == 0) {
+            error = "The installation path could not be decoded.";
+            return false;
+        }
+        wide_path.resize(static_cast<std::size_t>(required - 1));
         std::error_code ec;
-        const auto install = std::filesystem::canonical(install_directory, ec);
+        const auto install = std::filesystem::canonical(wide_path, ec);
         if (ec || !std::filesystem::is_directory(install, ec) || ec) {
             error = "The audited installation directory no longer exists.";
             return false;
