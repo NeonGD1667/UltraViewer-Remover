@@ -7,6 +7,7 @@
 #include <winver.h>
 
 #include <cwctype>
+#include <cwchar>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -68,8 +69,9 @@ bool has_ultraviewer_product_metadata(const std::wstring& path)
     const UINT count = translation_bytes / sizeof(Translation);
     for (UINT i = 0; i < count; ++i) {
         wchar_t query[96]{};
-        wsprintfW(query, L"\\StringFileInfo\\%04x%04x\\ProductName",
-                  translations[i].language, translations[i].code_page);
+        swprintf_s(query, std::size(query),
+                   L"\\StringFileInfo\\%04x%04x\\ProductName",
+                   translations[i].language, translations[i].code_page);
 
         wchar_t* value = nullptr;
         UINT length = 0;
