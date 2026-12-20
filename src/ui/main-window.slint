@@ -412,7 +412,7 @@ export component MainWindow inherits Window {
                             wrap: word-wrap;
                         }
                         Text {
-                            text: "Backup = unavailable in this build. No = skip backup and launch the verified UltraViewer uninstaller if checks pass. Cancel = make no changes.";
+                            text: "Backup = export exact product Registry keys, then launch the verified uninstaller. No = launch it without a backup. Cancel = make no changes." ;
                             color: #9dafa3;
                             font-size: 10px;
                             wrap: word-wrap;
@@ -420,7 +420,7 @@ export component MainWindow inherits Window {
                         HorizontalLayout {
                             spacing: 8px;
                             Button { text: "Backup"; clicked => { root.backup-cleanup(); } }
-                            Button { text: "No — continue"; clicked => { root.skip-backup-cleanup(); } }
+                            Button { text: "No — remove without backup"; clicked => { root.skip-backup-cleanup(); } }
                             Button { text: "Cancel"; clicked => { root.cancel-cleanup(); } }
                         }
                     }
