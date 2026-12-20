@@ -1,6 +1,6 @@
-
 #include "main-window.h"
 #include "core/system-audit.hpp"
+#include "core/audit-history.hpp"
 
 #include <exception>
 #include <string>
@@ -23,12 +23,26 @@ int main()
         try {
             const auto report = uvr::core::SystemAudit::run();
 
+            std::string history_error;
+            const bool history_saved =
+                uvr::core::AuditHistory::append(report, history_error);
+
+            std::string details = report.details;
+
+            if (history_saved) {
+                details += "\n\nActivity log saved to:\n";
+                details += uvr::core::AuditHistory::file_path();
+            } else {
+                details += "\n\nActivity log could not be saved: ";
+                details += history_error;
+            }
+
             main_window->set_audit_status(
                 slint::SharedString(report.summary)
             );
 
             main_window->set_audit_details(
-                slint::SharedString(report.details)
+                slint::SharedString(details)
             );
         }
         catch (const std::exception& exception) {
