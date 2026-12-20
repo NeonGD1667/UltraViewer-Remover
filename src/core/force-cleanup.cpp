@@ -1,8 +1,10 @@
 #include "core/force-cleanup.hpp"
 
 #include <windows.h>
+#include <tlhelp32.h>
 
 #include <array>
+#include <cwchar>
 #include <exception>
 #include <utility>
 #include <filesystem>
@@ -17,11 +19,34 @@ std::wstring environment_path(const wchar_t* name)
 {
     const DWORD needed = GetEnvironmentVariableW(name, nullptr, 0);
     if (needed == 0 || needed > 32768) return {};
-    std::wstring value(needed, L'\\0');
+    std::wstring value(needed, L'\0');
     const DWORD written = GetEnvironmentVariableW(name, value.data(), needed);
     if (written == 0 || written >= needed) return {};
     value.resize(written);
     return value;
+}
+
+bool has_running_ultraviewer_process()
+{
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE) return true;
+
+    PROCESSENTRY32W entry{};
+    entry.dwSize = sizeof(entry);
+    bool found = false;
+    if (Process32FirstW(snapshot, &entry)) {
+        do {
+            if (_wcsicmp(entry.szExeFile, L"UltraViewer.exe") == 0 ||
+                _wcsicmp(entry.szExeFile, L"unins000.exe") == 0) {
+                found = true;
+                break;
+            }
+        } while (Process32NextW(snapshot, &entry));
+    } else {
+        found = true;
+    }
+    CloseHandle(snapshot);
+    return found;
 }
 
 bool has_reparse_attribute(const std::filesystem::path& path)
@@ -122,6 +147,10 @@ bool force_cleanup_verified_traces(std::string& details, std::string& error)
     try {
         details.clear();
         error.clear();
+        if (has_running_ultraviewer_process()) {
+            error = "UltraViewer or its uninstaller is still running, or the process list could not be read. Close the vendor wizard and retry.";
+            return false;
+        }
 
         const std::array<std::pair<const wchar_t*, const wchar_t*>, 3> data_roots{{
             {L"APPDATA", L"Current-user Roaming AppData"},
